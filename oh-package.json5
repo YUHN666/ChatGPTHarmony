@@ -1,0 +1,7 @@
+{
+  "modelVersion": "5.1.0",
+  "name": "lightchat",
+  "version": "2.3.0",
+  "description": "轻聊原生版 · HarmonyOS",
+  "dependencies": {}
+}

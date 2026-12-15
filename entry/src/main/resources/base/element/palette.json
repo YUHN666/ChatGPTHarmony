@@ -1,0 +1,40 @@
+{
+  "color": [
+    {
+      "name": "paper",
+      "value": "#FAFBF9"
+    },
+    {
+      "name": "ink",
+      "value": "#152D28"
+    },
+    {
+      "name": "muted",
+      "value": "#546B65"
+    },
+    {
+      "name": "tint",
+      "value": "#E0F2E9"
+    },
+    {
+      "name": "accent",
+      "value": "#105E50"
+    },
+    {
+      "name": "card",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "line",
+      "value": "#DAE6E0"
+    },
+    {
+      "name": "warn",
+      "value": "#903E26"
+    },
+    {
+      "name": "code_bg",
+      "value": "#E8EEEB"
+    }
+  ]
+}
