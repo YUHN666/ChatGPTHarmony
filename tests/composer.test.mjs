@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import * as p from '../entry/src/main/ets/protocol.ts';
-import * as names from '../entry/src/main/ets/fileTypes.ts';
+import * as p from '../entry/src/main/ets/services/protocol.ts';
+import * as names from '../entry/src/main/ets/attachments/fileTypes.ts';
 
 const vision={slug:'alpha',visibility:'list',default_reasoning_level:'medium',
   supported_reasoning_levels:[{effort:'low'},{effort:'medium'},{effort:'high'}],input_modalities:['text','image']};
@@ -67,7 +67,7 @@ test('文件名和类型处理',()=>{
 });
 
 test('模拟鸿蒙文件选择器、分段读取、拍照临时文件回收、相册处理与取消',async()=>{
-  const src=readFileSync(new URL('../entry/src/main/ets/Attachments.ets',import.meta.url),'utf8');
+  const src=readFileSync(new URL('../entry/src/main/ets/attachments/Attachments.ets',import.meta.url),'utf8');
   const bytes=Buffer.alloc(1255809);
   for(let i=0;i<bytes.length;i++) bytes[i]=i%251;
   let index=0,mode='ok',removed=[],closes=0,packed=0,rotation=0;

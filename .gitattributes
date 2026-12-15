@@ -1,0 +1,14 @@
+* text=auto
+.gitignore text eol=lf
+.gitattributes text eol=lf
+LICENSE text eol=lf
+*.ets text eol=lf
+*.ts text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.json5 text eol=lf
+*.svg text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.png binary
+*.jpg binary

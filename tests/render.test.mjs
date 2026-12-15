@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReply, inline } from '../entry/src/main/ets/reply.ts';
-import { mathText, inlineMath, typeset } from '../entry/src/main/ets/math.ts';
-import { compactCount, contextInfo, estimate, EventStream, FILE_PROMPT, payload, TEXT_LIMIT } from '../entry/src/main/ets/protocol.ts';
+import { parseReply, inline } from '../entry/src/main/ets/render/markdown.ts';
+import { mathText, inlineMath, typeset } from '../entry/src/main/ets/render/math.ts';
+import { compactCount, contextInfo, estimate, EventStream, FILE_PROMPT, payload, TEXT_LIMIT } from '../entry/src/main/ets/services/protocol.ts';
 
 const raw = String.raw;
 const gan = raw`\begin{aligned}

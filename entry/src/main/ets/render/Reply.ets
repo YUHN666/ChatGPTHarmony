@@ -1,7 +1,7 @@
 import { pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics } from '@kit.ArkUI';
-import { Block, Run, parseReply } from '../reply';
-import { Formula, Mark, MathPart, inlineMath, mathText, typeset } from '../math';
+import { Block, Run, parseReply } from './markdown';
+import { Formula, Mark, MathPart, inlineMath, mathText, typeset } from './math';
 
 @Component
 export struct CopyText {

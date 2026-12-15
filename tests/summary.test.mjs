@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EventStream, payload, elapsedLabel, contextInfo, serviceFailure, canSummarize} from '../entry/src/main/ets/protocol.ts';
+import {EventStream, payload, elapsedLabel, contextInfo, serviceFailure, canSummarize} from '../entry/src/main/ets/services/protocol.ts';
 
 const user = {role:'user',content:'测试'};
 const delta = (delta,summary_index=0,output_index=0)=>({type:'response.reasoning_summary_text.delta',delta,summary_index,output_index});

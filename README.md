@@ -1,73 +1,70 @@
-# 轻聊原生版 2.3.0
+<p align="center">
+  <img src="./AppScope/resources/base/media/app_icon.svg" width="88" height="88" alt="轻聊图标">
+</p>
 
-为 HarmonyOS 5.0 及以上手机和平板设计的个人本地客户端。采用 ArkTS、ArkUI、Network Kit、Crypto Architecture Kit 和加密关系型数据库。它是非官方客户端，无 Google Play 服务、ArkWeb、个人 API Key 或自建中转服务器。
+<h1 align="center">轻聊 · ChatGPTHarmony</h1>
 
-2.3.0 调试包已在电脑上完成签名。调试签名与设备绑定，请勿公开分发。源码包不含个人签名、证书或账号数据。Plus 套餐授权可用性以 OpenAI 授权页和实际请求为准。
+<p align="center">一个用 ArkTS 和 ArkUI 编写的非官方 ChatGPT 客户端，适用于 HarmonyOS 5.0 及以上的手机和平板。</p>
 
-## 思考摘要与首字用时
+<p align="center">
+  <a href="./docs/installation.md">编译与安装</a> ·
+  <a href="./docs/usage.md">使用指南</a> ·
+  <a href="./docs/privacy.md">隐私与数据</a> ·
+  <a href="./CONTRIBUTING.md">参与开发</a> ·
+  <a href="./LICENSE">MIT 许可</a>
+</p>
 
-- 摘要默认开启。点击输入框下的 **思考**，用 **思考摘要** 旁的按钮开关，按账号记忆选择。关闭后隐藏历史摘要，后续请求不再要求摘要。重新开启后可查看之前保存的摘要。旧版记录不会补生成摘要。
-- 模型支持时使用 [OpenAI 官方摘要](https://developers.openai.com/api/docs/guides/reasoning#reasoning-summaries)。只展示服务返回的公开摘要。有些模型、思考档位或请求可能没有摘要，也可能只在结束时返回。生成时点卡片可收起，完成后默认折叠，再点即可查看。首字用时从点击发送算到收到第一段正文，包含连接、排队和网络传输。
-- 摘要与首字用时随成功完成的对话写入本机加密数据库，不随下一轮请求发回，也不加入上下文估算。摘要文本每条最多保存 24,000 个 UTF-16 代码单元、128 段。中止后不保存未完成的回答与摘要。
-- 仅当服务在返回任何正文和摘要前明确以 HTTP 400 或 422 拒绝摘要参数时，应用才会去掉该参数重试一次。请求成功后，本次模型列表中该模型将暂停请求摘要。可刷新模型或重新开启摘要来恢复尝试。断流、超时、限流或手动停止不会自动重发。
+轻聊使用系统浏览器完成 OpenAI 授权，在原生界面中聊天。应用通过设备直接连接 OpenAI，无需 Google Play 服务、个人 API Key 或自建中转服务器。
 
-## 阅读回复与查看上下文
+> **使用前请确认** 你的账号、工作区和所在地区支持相应服务。请求可能消耗你授权的 ChatGPT 套餐额度或点数。轻聊独立开发，与 OpenAI 无隶属关系。详见 [OpenAI 套餐授权说明](https://developers.openai.com/siwc/token-sharing-open-source)和[支持地区](https://help.openai.com/en/articles/7947663-chatgpt-supported-countries)。
 
-- 新回复和旧记录都按原始内容在本机排版。支持常见的 Markdown 标题、粗体、斜体、删除线、引用、列表、分隔线、表格、行内代码、代码块，以及常见的行内和独立数学公式。宽表格、长公式和代码可以横向滑动。上滑阅读时暂停自动跟随，点右下角的向下箭头回到最新消息。
-- 点 **复制代码** 保留缩进，点 **复制公式** 获取公式内部的 TeX 源码，点答复末尾的 **复制原文** 获取完整 Markdown。复制操作只写入本机剪贴板。正文中的链接显示为可复制的地址，应用不会自动打开或抓取。
-- 公式支持上下标、分数、根号、框线、常见希腊字母和运算符等。本版新增多次根号、导数点、否定关系、带标注的箭头、矩阵、行列式与分段函数。独立公式按行列排版矩阵，正文中的矩阵用逗号分列、分号分行。支持常用对数 `\lg` 和 `\log_{10}`，例如 `G(\omega)=20\lg|H(e^{j\omega})|`。未知命令会保留在对应位置，其余部分继续排版。自定义宏、特殊环境、跨多项花括号（如 `\underbrace`）和复杂多行对齐仍可能显示命令或简化排版。结构不完整或超限时使用文本显示。排版不改动本地原文或发送给模型的内容。
-- 输入框下的 **上下文** 随输入和回复动态更新。点开可看带入的历史轮次、被省略的轮次和文字长度。圆环表示输入文本占本机 48,000 个 UTF-16 代码单元预算的比例，按整轮裁剪。发送时计入当前问题，生成时 token 估算还会加上已收到的回答，完成后按下一次发送所能带入的历史重新计算。省略仅影响请求，较早内容仍在本机对话里。
-- token 数由本机按字符类型粗估，不计附件内容、隐藏推理和系统提示。仅在模型目录提供窗口时显示窗口上限。仅在服务端返回用量时显示上轮实测输入和输出，可能包括推理或附件等开销。套餐剩余额度请单独查看 **管理用量**。
+## 功能
 
-## 思考等级和附件
-
-1. 点顶部模型名切换模型。点输入框下方的 **思考**，选择当前模型提供的等级。选择 **默认** 时交给服务端决定。模型目录未提供档位时只显示默认。账号和模型分别保存选择，刷新目录时会检查原档位是否仍有效。高等级可能需要更多时间和额度。参见 [推理参数说明](https://developers.openai.com/api/docs/guides/reasoning)。
-2. 点输入框左侧的 **＋**，选择 **拍照、相册、文件**。拍照使用系统相机，拍摄确认后回到轻聊。相册和文件通过系统选择器读取。发送前可左右滑动检查缩略图或文件名，点 **×** 移除单项。没有填写问题时，应用会附上「请分析这些附件。」。
-3. 支持常用图片、PDF、Word、Excel、PowerPoint、CSV、文本和常见代码文件。代码按文本提交。图片会转为最长边不超过 2048 像素的 JPEG，单张原图上限 40 MB。每条消息最多 4 个附件，处理后合计不超过 12 MB。这些是本应用限制，模型仍可能因格式、权限或上下文大小拒绝请求。
-4. 只在点击 **发送** 后将所选附件随本条消息交给 OpenAI。拍照使用应用缓存中的临时文件，处理完成或取消时清理。失败或停止生成会恢复输入和附件，已发出的网络数据无法撤回。历史仅保留文件名及对话文字，不保存或自动重发原文件。后续需要重新查看原件时请再次添加。详见 [文件输入](https://developers.openai.com/api/docs/guides/file-inputs) 和 [套餐接口限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
-
-## 安装到自己的手机
-
-1. 在电脑安装 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/)，使用支持 API 18 或以上版本的 SDK。若从压缩包安装，先将 `LightChat-Native-2.3.0-source.zip` 解压到独立目录。用 **Open** 打开含 `AppScope`、`entry` 和 `build-profile.json5` 的项目根目录。
-2. 在手机中开启开发者模式和 USB 调试，使用数据线连接电脑，并在自己的手机上确认调试授权。在 IDE 设备列表中选中手机。
-3. 打开 **File → Project Structure → Project → Signing Configs**，选择 default，登录本人华为开发者账号，按版本启用 HarmonyOS 自动调试签名。若有 **Support HarmonyOS**，同时勾选该项和 **Automatically generate signature**。若提示包名被占用，请先修改 `AppScope/app.json5` 中的 `com.yhn.lightchat.nativeapp` 为个人唯一包名，再签名。详见[华为自动签名说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-signing-auto/)。
-4. 选择 **entry**，点击 **Run ▶**。IDE 会构建、签名并安装。文件名含 `unsigned` 的 HAP 无法直接安装。安装后可断开电脑。华为签名用于安装，与 OpenAI 授权分开。
-5. 设备桌面上的新应用名为 **轻聊原生版**。旧版「轻聊」包名不同，可以同时保留。旧版源码与 HAP 在原工程的 `dist/LightChat-source.zip`、`dist/LightChat-unsigned.hap`，文件名不含 Native。
-
-## 用已有的 Plus 账号
-
-- 点击 **Continue with ChatGPT**。系统浏览器会打开 OpenAI 的授权页。确认域名为 `auth.openai.com`，按原来的方式使用 Google 登录，选择已开通 Plus 的个人工作区。无需另设 OpenAI 密码。核对应用名和所请求的权限后再确认。
-- 浏览器返回手机本机地址 `http://127.0.0.1:随机端口/auth/callback` 并显示已收到回调时，手动切回轻聊，等待身份验证和模型列表加载。不要把包含授权码的地址复制给任何人。首次登录需要保持应用运行，若系统冻结后台应用，可在分屏中完成授权。
-- 点击顶部模型名称可切换当前账号实际列出的模型。输入问题后点输入框右侧向上箭头发送。生成时可点方形停止按钮 恢复原问题，已经发生的用量可能仍计入套餐。长按正文可以选取复制。
-- 左上角菜单 可查阅或删除本机对话、管理用量或退出。右上角编辑图标 打开空白对话。默认使用服务端返回的首个可见模型，后续记住上一次选择。
-- 授权、重新授权和主动打开[管理用量](https://chatgpt.com/settings/usage)时使用浏览器。聊天和模型选择全部在原生界面完成。
-
-## 授权与用量边界
-
-[OpenAI 本地应用授权说明](https://developers.openai.com/siwc/token-sharing-open-source)允许符合条件的账号授权本地应用使用套餐额度或可用点数。Plus 并不保证每个地区、账号或工作区均可用。可以在 ChatGPT 设置管理应用权限和限额。本应用不会自动改用单独计费的 API Key。
-
-| 情况 | 处理 |
+| 功能 | 说明 |
 | --- | --- |
-| 授权页不支持或显示无资格 | 核对个人工作区、套餐和服务可用性。仅能访问网页版不足以确认套餐授权可用。 |
-| 浏览器停在本机地址或超时 | 在四分钟内完成授权，确保在同一手机上使用系统浏览器，切回应用或分屏重试。超时后需重新发起授权。 |
-| 签名验证失败 | 核对手机日期时间和网络。客户端拒绝未通过签名或身份校验的会话。 |
-| 401、登录过期 | 重新授权原来的账号。 |
-| 403 | 检查服务支持地区、网络、套餐资格和工作区策略。公钥、模型或推理接口被拒绝都会影响使用。 |
-| 429 或达到限额 | 点击管理用量，核对应用和套餐的可用额度。 |
-| 503 或断流 | 稍后再试，应用会恢复问题，不会自动重复发送计费请求。 |
-| 退出时未确认远程撤销 | 本地凭据已清除，可从 ChatGPT 的设置中断开该应用。 |
+| 流式对话 | 选择账号可用的模型，按模型记住思考等级，支持中途停止 |
+| 思考摘要 | 展示服务返回的公开摘要和首字用时，支持展开、收起和关闭 |
+| 图片与文件 | 拍照、选择相册图片或上传文档，发送前可检查和移除附件 |
+| 技术内容阅读 | 排版 Markdown、代码、表格和常见数学公式，可横向滚动和复制原文 |
+| 上下文与用量 | 估算文本 token 数，提示省略的历史轮次，展示服务返回的用量 |
+| 本机记录 | 使用加密数据库保存对话，支持切换、删除历史和深色模式 |
 
-## 本机数据与功能范围
+## 快速开始
 
-- 应用仅声明联网权限。使用动态客户端注册、PKCE、state、nonce 和 RS256 验签。只在回环地址接收授权结果，校验路径、Host、会话状态和客户端注册。API 12 的 TCP 服务对象由进程复用，授权完成、取消或超时后拒绝新请求。密钥、登录码和对话不写入应用日志。
-- 账号标识、访问和刷新凭据、模型选择、已完成的文字对话保存在应用沙箱内的加密数据库。退出时尝试撤销刷新令牌并清除本机登录凭据，保留账号名称、注册映射和历史，以便再登录。要删除全部本机数据，可在退出后从系统设置清除应用数据。
-- 仅调用官方公开接口。每次发送会把问题和本机当前会话中最近的完整轮次发给 OpenAI。最多带上 20 轮，按约 48,000 个 UTF-16 代码单元控制上下文，单次输入上限 32,000。单个会话本地 JSON 上限 420,000，超过时请先复制要保留的部分再新建。草稿和未完成回答不持久保存。
-- 使用 `store: false` 和 `stream: true`。这不表示网络请求不经过 OpenAI。该授权不授予官网历史、记忆、项目或文件的访问权，轻聊的本地会话也不会写回官网。此版本未实现语音。
+1. 克隆仓库或下载源码 ZIP 并解压。用 [DevEco Studio](https://developer.huawei.com/consumer/cn/deveco-studio/) 打开包含 `AppScope/` 和 `entry/` 的根目录。
+2. 准备支持 API 18 的 HarmonyOS SDK。连接自己的设备，配置个人调试签名，然后运行 `entry`。详见[真机安装步骤](./docs/installation.md)。
+3. 在手机上打开「轻聊原生版」，点击 **Continue with ChatGPT**。在 OpenAI 授权页确认账号和权限，完成后返回轻聊。
 
-## 开发验证
+调试签名与设备绑定。仓库只提供源码，不含可供任意设备直接安装的 HAP、开发者证书或账号数据。轻聊使用本机对话记录，无法同步 ChatGPT 官网历史。
 
-用 Node.js 24 执行 `node --test tests/*.test.mjs`。离线测试检查请求格式、权限、签名、模型列表、上下文裁剪与用量、分包处理、中断、常见 Markdown 排版与数学公式布局。流程测试对网络、系统浏览器、加密、存储和套接字接口使用本地替身，不能代替鸿蒙真机验收。
+## 项目结构
 
-使用已配置的华为命令行工具执行 `hvigorw --mode module -p module=entry@default -p product=default -p buildMode=debug assembleHap --no-daemon`，在 `entry/build/default/outputs/default/` 查看产物。工程没有第三方运行时依赖。不要把自动签名生成的密钥或证书发给其他人。
+```text
+AppScope/                   应用标识、版本和图标
+entry/src/main/
+├── ets/
+│   ├── entryability/       应用入口
+│   ├── pages/              聊天、登录和设置界面
+│   ├── services/           授权、协议、网络请求和本机存储
+│   ├── attachments/        拍照、文件选择和格式处理
+│   └── render/             Markdown、公式排版和回复组件
+├── resources/              主题、图标和页面路由
+└── module.json5            模块与权限声明
+hvigor/                     构建工具配置
+tests/                      Node.js 离线测试
+docs/                       安装、使用及隐私说明
+```
 
-真机建议验证首次授权、模型加载、连续两轮问答、停止生成、重启恢复、历史删除和退出。协议参考 [注册与登录](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)、[模型与推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)、[预览限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
+## 离线验证
+
+使用 Node.js 24 在仓库根目录执行以下命令。测试使用模拟服务，无需手机、登录或真实密钥。
+
+```sh
+node --test tests/*.test.mjs
+```
+
+完整的编译和真机验收方法见[贡献指南](./CONTRIBUTING.md)。
+
+## 许可
+
+本项目的代码采用 [MIT 许可证](./LICENSE)。使用 OpenAI 服务还需遵守相应的服务条款。

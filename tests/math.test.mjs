@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mathText, inlineMath, typeset } from '../entry/src/main/ets/math.ts';
-import { parseReply, inline } from '../entry/src/main/ets/reply.ts';
+import { mathText, inlineMath, typeset } from '../entry/src/main/ets/render/math.ts';
+import { parseReply, inline } from '../entry/src/main/ets/render/markdown.ts';
 
 const raw = String.raw;
 const measure = (s,size)=>Array.from(s).length*size*0.6;

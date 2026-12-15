@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {
   authorize, callback, verifyClaims, REGISTER, PLAN, ISSUER, RESOURCE, hasPlan,
   withTokens, rsaSpki, payload, catalog, EventStream, serviceFailure
-} from '../entry/src/main/ets/protocol.ts';
+} from '../entry/src/main/ets/services/protocol.ts';
 
 const attempt = {
   redirect: 'http://127.0.0.1:51801/auth/callback', verifier: 'local-private-verifier',

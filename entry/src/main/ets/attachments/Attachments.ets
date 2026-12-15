@@ -5,7 +5,7 @@ import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { camera, cameraPicker } from '@kit.CameraKit';
 import { image } from '@kit.ImageKit';
-import { Attachment, MAX_BYTES, MAX_FILES, checkAttachments } from './protocol';
+import { Attachment, MAX_BYTES, MAX_FILES, checkAttachments } from '../services/protocol';
 import { displayName, fileType, uploadName } from './fileTypes';
 
 async function readFile(fd: number, size: number): Promise<ArrayBuffer> {

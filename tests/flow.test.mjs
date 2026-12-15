@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { EventEmitter } from 'node:events';
 import * as crypto from 'node:crypto';
-import { ISSUER, RESOURCE, payload, catalog } from '../entry/src/main/ets/protocol.ts';
+import { ISSUER, RESOURCE, payload, catalog } from '../entry/src/main/ets/services/protocol.ts';
 
 // Run the actual non-UI ArkTS modules with in-memory replacements for the
 // HarmonyOS framework calls. This test never contacts a live identity provider.
-const dir = new URL('../entry/src/main/ets/', import.meta.url);
+const dir = new URL('../entry/src/main/ets/services/', import.meta.url);
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {modulusLength:2048});
 const as64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const mockUtil = {
@@ -144,7 +144,7 @@ const http = {
 
 // The imports below are replaced only inside this Node test process.
 const mocks = {util:mockUtil,crypto:mockCrypto,socket,http};
-const protocol = await import('../entry/src/main/ets/protocol.ts');
+const protocol = await import('../entry/src/main/ets/services/protocol.ts');
 Object.assign(mocks,protocol);
 globalThis.__frameworkMocks = mocks;
 for (const name of ['Loopback','Transport','OAuth']) {

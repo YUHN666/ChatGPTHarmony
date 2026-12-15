@@ -1,14 +1,15 @@
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
-import { Local, Account } from '../Local';
-import { OAuth } from '../OAuth';
-import { fetchText, StreamRequest } from '../Transport';
+import { Local, Account } from '../services/Local';
+import { OAuth } from '../services/OAuth';
+import { fetchText, StreamRequest } from '../services/Transport';
 import { Model, Message, Thread, USAGE, RESOURCE, hasPlan, catalog, payload, Attachment,
-  levels, effortTitle, defaultTitle, effortKey, restoreEffort, allowsImage, checkAttachments } from '../protocol';
-import { pickAttachments } from '../Attachments';
-import { fileSize } from '../fileTypes';
-import { ContextInfo, contextInfo, compactCount, TEXT_LIMIT, TURN_LIMIT, FILE_PROMPT, canSummarize, elapsedLabel } from '../protocol';
-import { CopyText, ReplyView } from './Reply';
+  levels, effortTitle, defaultTitle, effortKey, restoreEffort, allowsImage, checkAttachments,
+  ContextInfo, contextInfo, compactCount, TEXT_LIMIT, TURN_LIMIT, FILE_PROMPT, canSummarize,
+  elapsedLabel } from '../services/protocol';
+import { pickAttachments } from '../attachments/Attachments';
+import { fileSize } from '../attachments/fileTypes';
+import { CopyText, ReplyView } from '../render/Reply';
 
 const hints: Record<string, string> = {
   'denied': '授权已取消。你可以随时重新登录。',
