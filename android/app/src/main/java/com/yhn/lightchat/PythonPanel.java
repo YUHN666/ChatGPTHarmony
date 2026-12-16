@@ -104,12 +104,14 @@ final class PythonPanel {
                                     () -> {
                                         source.setText(
                                                 "import statistics\n"
-                                                    + "values = [float(x) for x in"
-                                                    + " input().split()]\n"
-                                                    + "print('平均值', statistics.mean(values))\n"
-                                                    + "print('最大值', max(values))");
+                                                        + "values = [float(x) for x in"
+                                                        + " input().split()]\n"
+                                                        + "print('平均值', statistics.mean(values))\n"
+                                                        + "print('最大值', max(values))");
                                         stdin.setText("12 18 30 24");
                                         status.setText("示例已填入，点击运行");
+                                        Motion.changed(source);
+                                        Motion.changed(stdin);
                                         output.setText("");
                                     };
                             if (source.length() == 0 && stdin.length() == 0) insert.run();
@@ -142,6 +144,7 @@ final class PythonPanel {
                                                 stdin.setText("");
                                                 output.setText("");
                                                 status.setText("等待运行");
+                                                Motion.changed(status);
                                             })
                                     .show();
                         }));
@@ -266,6 +269,8 @@ final class PythonPanel {
             source.setEnabled(false);
             stdin.setEnabled(false);
             run.setText("停止运行");
+            Motion.changed(run);
+            Motion.changed(status);
             output.setText("");
             status.setTextColor(ui.accent);
             clock.run();
@@ -352,6 +357,9 @@ final class PythonPanel {
             status.setTextColor(error ? ui.appearance.warning : ui.accent);
             status.setText(label + " · " + (SystemClock.elapsedRealtime() - started) + " ms");
             output.setText(text);
+            Motion.changed(run);
+            Motion.changed(status);
+            if (!text.isEmpty()) Motion.enter(output, 6);
             status.post(
                     () -> {
                         if (status != null)

@@ -1,4 +1,4 @@
-# 轻聊 · 鸿蒙 4 兼容版 v2.8.0（APK）
+# 轻聊 · 鸿蒙 4 兼容版 v2.9.5（APK）
 
 [下载 APK](https://github.com/YUHN666/ChatGPTHarmony/releases) · [登录与报错排查](#登录与报错排查) · [本地 Python](#在本机运行-python) · [Excel 与图表](#表格绘图与文件导出) · [联网搜索](#联网搜索与网页读取) · [聊天同步](#聊天同步) · [开发与构建](#开发)
 
@@ -13,15 +13,31 @@ APK 需要 Android 8.0（API 26）及以上的 64 位运行环境（`arm64-v8a` 
 
 ## 安装和登录
 
-1. 在 [Releases](https://github.com/YUHN666/ChatGPTHarmony/releases) 的 **Assets** 中选择 `LightChat-Android-2.8.0.apk`，用系统「文件管理」打开，核对名称「轻聊」和来源，按系统提示安装。已签名的 APK 无需华为开发者账号或 USB 调试。升级前建议先在「聊天同步」导出加密记录，再用同一签名的新版本覆盖安装，请勿先卸载。
+1. 在 [Releases](https://github.com/YUHN666/ChatGPTHarmony/releases) 的 **Assets** 中选择 `LightChat-Android-2.9.5.apk`，用系统「文件管理」打开，核对名称「轻聊」和来源，按系统提示安装。已签名的 APK 无需华为开发者账号或 USB 调试。升级前建议先在「聊天同步」导出加密记录，再用同一签名的新版本覆盖安装，请勿先卸载。
 2. 打开轻聊，选择「使用 ChatGPT 登录」。系统浏览器会进入 OpenAI 授权页面。可在该页面选择 Google 账号。完成授权，看到「已收到授权回调」后切回轻聊。若长时间停在等待界面，请取消后重试，授权时保持轻聊在后台运行。无需手动复制回调链接、令牌或密码。
-3. 点顶部模型名切换模型。输入框下方可设置思考等级并开关摘要。点「＋」拍照或选文件。点上下文计数查看文本估算和上轮实际用量。宽度达到 850 dp 时自动显示侧栏。长按历史条目可删除本机对话。
+3. 点顶部模型名切换模型，输入消息后点向上箭头发送。生成时同一位置变为停止按钮。
+
+## v2.9.5 操作指南
+
+打开和收起菜单时，聊天区保持原有亮度。切换模型时会更新对应的思考等级和上下文用量。调整模型、思考或联网选项时，聊天区保持原有阅读位置。
+
+选择历史对话或工具后，面板先收起，再打开下一项。切换对话时，正文准备好后开始播放过渡。回复正文首次出现时淡入，后续文字直接更新。动效默认跟随系统。
+
+**看不到动画时**，手机点左上角菜单，再点侧栏顶部的半圆图标，进入「外观与动画 → 动画设置」。宽屏平板直接点聊天区左上角的半圆图标。先查看运行环境报告的状态并点「播放示例」，再选择「兼容动画」比较圆点移动效果。可随时恢复「跟随系统」或「关闭动画」。设置只保存在本机，不改变系统配置。系统提供的确认框、键盘和文件选择器仍由运行环境控制。
+
+| 要做什么 | 操作 |
+| --- | --- |
+| 查找或新建对话 | 点左上角菜单，按标题搜索。宽度达到 850 dp 时常驻显示侧栏。长按历史条目可删除本机对话。点右上角书写图标新建对话 |
+| 设置联网和思考 | 点地球图标切换联网模式，点灯泡图标调整思考等级和摘要。可用选项取决于模型 |
+| 添加或移除附件 | 点「＋」打开附件与工具，点附件右侧的「×」单独移除 |
+| 阅读或复制回复 | 生成时上滑暂停跟随，滑到底部或点向下箭头继续。滚动过程中触屏可以打断。点回答右上角的复制图标复制全文，宽表格可以左右滑动 |
+| 查看上下文 | 点输入框下方的圆环或计数，查看文本估算和上轮实际用量 |
 
 这是非官方客户端。授权使用 [OpenAI 套餐授权流程](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)，具体取决于账号、所在地区、工作区和模型权限。提问可能消耗套餐额度或点数。无需 Google Play 服务、个人 API Key 或自建服务器。不要将授权链接、密钥或账户信息发给他人。
 
 ## 登录与报错排查
 
-**HTTP 400 不能证明账号必须付费。** 有免费账号用户反馈在鸿蒙原生版 v2.3.0（HAP）登录时遇到此错误。鸿蒙 4 兼容版 v2.8.0（APK）也可能将不同的授权错误显示为「请求未完成（HTTP 400）」。目前无法仅凭这条提示确定原因，请勿为此直接购买 Plus 或 Pro。
+**部分免费账号登录时遇到 HTTP 400，问题仍在排查。** 测试中也有 Plus 账号能正常登录。v2.9.5 未修改授权流程。仅凭状态码无法确定是否与套餐有关，升级套餐也不保证能解决问题。
 
 | 遇到的问题 | 可以先做什么 |
 | --- | --- |
@@ -55,7 +71,7 @@ APK 需要 Android 8.0（API 26）及以上的 64 位运行环境（`arm64-v8a` 
 
 ## 联网搜索与网页读取
 
-点输入框下的「联网」切换模式。首次默认关闭，选择保存在本机当前聊天账号下，切换对话后仍生效。
+点输入框下的地球图标切换联网模式。首次默认关闭，选择保存在本机当前聊天账号下，切换对话后仍生效。
 
 | 模式 | 发送行为 |
 |---|---|
@@ -125,7 +141,7 @@ APK 需要 Android 8.0（API 26）及以上的 64 位运行环境（`arm64-v8a` 
 
 ## 外观与窗口
 
-平板宽屏点聊天区左上角的「外观」，手机或悬浮窗点「☰ → 外观」。登录页底部也能切换。默认跟随系统，还可固定为浅色、深色或深夜模式。深夜模式使用接近黑色的背景和亮度较低的文字。选择保存在这台设备上，退出登录后仍然生效。
+宽屏平板点聊天区左上角的半圆图标，手机或悬浮窗先打开左上角菜单，再点侧栏顶部的半圆图标。登录页底部也能切换。默认跟随系统，还可固定为浅色、深色或深夜模式。深夜模式使用接近黑色的背景和亮度较低的文字。选择保存在这台设备上，退出登录后仍然生效。
 
 ## 数据和功能边界
 
@@ -138,7 +154,7 @@ APK 需要 Android 8.0（API 26）及以上的 64 位运行环境（`arm64-v8a` 
 
 两种构建方式都需 Python 3.10+（命令 `python`）、JDK 和 LLVM 的 `clang`、`ld.lld`。可将 `LIGHTCHAT_LLVM` 指向 LLVM 的 bin 目录，或设置 `ANDROID_NDK_HOME`。首次构建从 [Python 官方发行页](https://www.python.org/downloads/release/python-31411/) 下载两个 Android 归档，校验 SHA-256 后缓存在 `.build-tools/android/python`。离线构建可事先放入同名的原始 tar.gz 文件。打包脚本选取部分标准库，重命名扩展模块并加入 JNI 启动器，保留许可证 `assets/PYTHON-LICENSE.txt`。
 
-运行 `python android/tests/PythonOffline.py dist/LightChat-Android-2.8.0.apk` 检查归档和运行器。使用 Python 3.14 可从 APK 加载纯 Python 模块。桌面测试使用本机扩展库，不能替代真机上的 JNI、隔离进程、停止和超时测试。
+运行 `python android/tests/PythonOffline.py dist/LightChat-Android-2.9.5.apk` 检查归档和运行器。使用 Python 3.14 可从 APK 加载纯 Python 模块。桌面测试使用本机扩展库，不能替代真机上的 JNI、隔离进程、停止和超时测试。
 
 用 Android Studio 打开 `android` 目录，安装 Android SDK Platform 35 和 Build Tools 35.0.0，使用兼容 AGP 8.8.2 的 Gradle 版本。工程不包含 Gradle Wrapper。普通调试构建使用开发环境自己的签名，与分发包签名不同。
 
@@ -154,7 +170,7 @@ APK 需要 Android 8.0（API 26）及以上的 64 位运行环境（`arm64-v8a` 
 
 ```powershell
 $src = 'android\app\src\main\java\com\yhn\lightchat'
-& "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp .build-tools/android/json.jar -d android/build/tests "$src\Protocol.java" "$src\Formula.java" "$src\Appearance.java" "$src\Markdown.java" "$src\ChatSync.java" "$src\NutSync.java" "$src\WebSearch.java" "$src\SheetData.java" "$src\WorkbookReader.java" "$src\DataPlot.java" "$src\OfficeFiles.java" android/tests/Offline.java android/tests/OfficeOffline.java
+& "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp .build-tools/android/json.jar -d android/build/tests "$src\Protocol.java" "$src\Formula.java" "$src\Appearance.java" "$src\PanelExit.java" "$src\Markdown.java" "$src\ChatSync.java" "$src\NutSync.java" "$src\WebSearch.java" "$src\SheetData.java" "$src\WorkbookReader.java" "$src\DataPlot.java" "$src\OfficeFiles.java" android/tests/Offline.java android/tests/OfficeOffline.java
 & "$env:JAVA_HOME\bin\java.exe" -cp "android/build/tests;.build-tools/android/json.jar" com.yhn.lightchat.Offline
 & "$env:JAVA_HOME\bin\java.exe" -cp "android/build/tests;.build-tools/android/json.jar" com.yhn.lightchat.OfficeOffline
 

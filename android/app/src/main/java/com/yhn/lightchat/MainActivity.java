@@ -38,14 +38,31 @@ public final class MainActivity extends Ui {
     private final List<FilePart> files = new ArrayList<>();
     private Uri capture;
     private EditText editor;
-    private TextView counter, sendButton, pending;
-    private LinearLayout notes;
+    private TextView counter, pending;
+    private TextView modelButton, webButton, effortButton;
+    private ImageButton sendButton, jump;
+    private ContextRing ring;
+    private Dialog navigation, tools;
+    private Motion.Fold notes;
+    private LinearLayout liveAnswer;
     private Rich.Reply preview, summaryPreview;
     private String displayedSummary = "";
     private String liveStage = "";
     private JSONArray liveCitations = new JSONArray();
     private LinearLayout liveSources;
-    private ScrollView scroll;
+    private Motion.Reader scroll;
+
+    private enum Change {
+        UPDATE,
+        PAGE,
+        EARLIER,
+        APPEARANCE,
+        FILES,
+        SEND,
+        RECEIVED,
+        SYNC
+    }
+
     private final Rich rich = new Rich(this);
     private final OfficePanel office = new OfficePanel(this);
     private final PythonPanel python = new PythonPanel(this);
@@ -79,20 +96,11 @@ public final class MainActivity extends Ui {
     }
 
     void refreshAppearance() {
-        int y = scroll == null ? 0 : scroll.getScrollY();
-        boolean keepReading = model != null && !follow;
-        int cursor = editor == null ? -1 : editor.getSelectionStart();
+        closePanels();
+        int previous = bg;
         theme();
-        draw();
-        if (editor != null && cursor >= 0) editor.setSelection(Math.min(cursor, editor.length()));
-        if (keepReading) {
-            follow = false;
-            ScrollView target = scroll;
-            target.post(
-                    () -> {
-                        if (target == scroll) target.scrollTo(0, y);
-                    });
-        }
+        refreshOptions(Change.APPEARANCE);
+        Motion.theme(root, previous, bg);
     }
 
     void appearanceMenu() {
@@ -101,10 +109,11 @@ public final class MainActivity extends Ui {
 
     @Override
     public void onDestroy() {
+        closePanels();
         python.reset();
         sync.close();
         if (task != null) task.cancel();
-        if (ticker != null) root.removeCallbacks(ticker);
+        if (ticker != null && pending != null) pending.removeCallbacks(ticker);
         worker.shutdown();
         super.onDestroy();
     }
@@ -119,7 +128,7 @@ public final class MainActivity extends Ui {
         task = t;
         status = message;
         error = "";
-        draw();
+        draw(generating ? Change.SEND : Change.UPDATE);
         worker.execute(
                 () -> {
                     try {
@@ -246,7 +255,7 @@ public final class MainActivity extends Ui {
                 break;
             }
         }
-        draw();
+        draw(Change.SYNC);
     }
 
     boolean editing() {
@@ -259,7 +268,7 @@ public final class MainActivity extends Ui {
             library.put(SyncFiles.CONFIG, copy.getJSONObject(SyncFiles.CONFIG));
             library.put("removedTurns", copy.optJSONObject("removedTurns"));
         } else {
-            if (editing() || (thread != null && !follow)) {
+            if (editing() || navigation != null || (thread != null && !follow)) {
                 say("其他设备的记录有更新，请在聊天同步中点「立即同步」");
                 return;
             }
@@ -284,7 +293,7 @@ public final class MainActivity extends Ui {
                         model = models.get(0);
                         for (Model m : models)
                             if (m.slug.equals(library.optString("model"))) model = m;
-                        draw();
+                        draw(Change.PAGE);
                         processFiles();
                         sync.automatic(true);
                     };
@@ -353,80 +362,131 @@ public final class MainActivity extends Ui {
     }
 
     void draw() {
+        draw(Change.UPDATE);
+    }
+
+    private void draw(Change change) {
+        boolean wasBusy = editor != null && !editor.isEnabled();
+        if (ticker != null && pending != null) pending.removeCallbacks(ticker);
+        ticker = null;
+        pending = null;
+        liveAnswer = null;
         root.removeAllViews();
         preview = summaryPreview = null;
         notes = null;
         displayedSummary = "";
         editor = null;
+        modelButton = webButton = effortButton = null;
         editorVersion++;
         if (model == null) {
             welcome();
+            if (change != Change.APPEARANCE) Motion.enter(root.getChildAt(0), 8);
             return;
         }
         LinearLayout layout = row();
         root.addView(layout, MATCH_PARENT, MATCH_PARENT);
         if (wide) layout.addView(sidebar(null), dp(Appearance.SIDEBAR), MATCH_PARENT);
+        if (wide && change == Change.SYNC) Motion.changed(layout.getChildAt(0));
         LinearLayout main = col();
         layout.addView(main, new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
         LinearLayout top = row();
         // Anchor navigation to the pane edges, independent of the reading column.
-        pad(top, Appearance.TOOLBAR_EDGE, 6);
-        if (wide) {
-            slot(top, action("外观", accent, soft, this::appearanceMenu));
-        } else {
-            TextView history = link("☰", this::history);
-            history.setContentDescription("历史对话与外观");
-            history.setTextSize(21);
-            history.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            slot(top, history);
-        }
-        TextView pick = link(model.name + "  ▾", this::pickModel);
-        pad(pick, 4, 6);
-        pick.setTextSize(appearance.compact ? 16 : 18);
-        pick.setTextColor(ink);
-        flex(top, pick);
-        slot(top, action(appearance.compact ? "新建" : "＋ 新建", accent, tint, () -> switchTo(null)));
+        pad(top, Appearance.TOOLBAR_EDGE, 4);
+        top.addView(
+                wide
+                        ? icon(R.drawable.ic_theme, "外观", ink, 0, this::appearanceMenu)
+                        : icon(R.drawable.ic_menu, "对话与设置", ink, 0, this::history));
+        // Equal end buttons and a centered, wrap-content label keep the chevron next to the name.
+        LinearLayout middle = row();
+        middle.setGravity(Gravity.CENTER);
+        modelButton = link("", this::pickModel);
+        modelButton.setTextSize(17);
+        modelButton.setTextColor(ink);
+        modelButton.setCompoundDrawablesRelative(
+                null, null, glyph(R.drawable.ic_chevron, muted, 16), null);
+        modelButton.setCompoundDrawablePadding(dp(6));
+        middle.addView(modelButton, WRAP_CONTENT, WRAP_CONTENT);
+        flex(top, middle);
+        top.addView(icon(R.drawable.ic_compose, "新建对话", accent, 0, () -> switchTo(null)));
         full(main, top);
-        divider(main);
-        scroll = new ScrollView(this);
+        if (thread != null || generating) divider(main);
+        FrameLayout reading = new FrameLayout(this);
+        scroll = new Motion.Reader(this, () -> follow && generating);
         scroll.setFillViewport(true);
         LinearLayout body = col();
         body.addOnLayoutChangeListener(
                 (v, l, t, r, b, ol, ot, or, ob) -> {
-                    if (generating && follow && b - t != ob - ot && v.getParent() == scroll)
-                        bottom();
+                    if (b - t != ob - ot && v.getParent() == scroll) {
+                        if (generating && follow && ot != ob) scroll.latest(true, false);
+                        updateJump();
+                    }
                 });
         pad(body, gutter(), 14);
         scroll.addView(body, MATCH_PARENT, WRAP_CONTENT);
-        flex(main, scroll);
+        reading.addView(scroll, MATCH_PARENT, MATCH_PARENT);
+        jump = icon(R.drawable.ic_down, "回到最新消息", ink, card, () -> scroll.latest(true, true));
+        jump.setVisibility(View.GONE);
+        jump.setBackground(press(card, 24, true));
+        jump.setElevation(dp(3));
+        FrameLayout.LayoutParams jumpParams =
+                new FrameLayout.LayoutParams(
+                        dp(44), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        jumpParams.bottomMargin = dp(10);
+        reading.addView(jump, jumpParams);
+        flex(main, reading);
         follow = thread != null || generating;
         scroll.setOnScrollChangeListener(
                 (v, x, y, oldX, oldY) -> {
-                    if (y < oldY) follow = false;
-                    if (body.getHeight() - y - v.getHeight() < dp(75)) follow = true;
+                    if (v != scroll) return;
+                    int gap = body.getHeight() - y - v.getHeight();
+                    follow = Appearance.followsLatest(follow, oldY, y, gap, dp(8));
+                    if (y < oldY) scroll.interrupt();
+                    updateJump();
                 });
         scroll.addOnLayoutChangeListener(
                 (v, l, t, r, b, ol, ot, or, ob) -> {
-                    if (v == scroll && follow && b - t != ob - ot) bottom();
+                    if (v == scroll && b - t != ob - ot) {
+                        if (follow) bottom();
+                        updateJump();
+                    }
                 });
         if (thread == null && !generating) empty(body);
-        else conversation(body);
-        if (generating) live(body);
-        else if (task != null) full(body, label(status + "…", 14, accent));
+        else conversation(body, change == Change.RECEIVED);
+        if (generating) live(body, change == Change.SEND);
+        else if (task != null) {
+            TextView activity = label(status + "…", 14, accent);
+            full(body, activity);
+            Motion.enter(activity, 5);
+        }
         if (!error.isEmpty()) {
-            full(body, label(error, 14, appearance.warning));
+            TextView alert = label(error, 14, appearance.warning);
+            full(body, alert);
+            if (change == Change.UPDATE) Motion.enter(alert, 5);
             gap(body, 6);
         }
-        composer(main);
+        if (change == Change.PAGE || change == Change.EARLIER)
+            Motion.enter(reading, change == Change.EARLIER ? -20 : 26);
+        composer(main, change);
+        if (wasBusy != (task != null)) Motion.turn(sendButton, task != null);
         bottom();
     }
 
+    void updateJump() {
+        boolean show =
+                !follow
+                        && (thread != null || generating)
+                        && scroll.getChildAt(0).getHeight()
+                                        - scroll.getScrollY()
+                                        - scroll.getHeight()
+                                > dp(8);
+        Motion.floating(jump, show);
+    }
+
     void bottom() {
-        ScrollView target = scroll;
+        Motion.Reader target = scroll;
         target.post(
                 () -> {
-                    if (follow && target == scroll)
-                        target.scrollTo(0, target.getChildAt(0).getHeight());
+                    if (follow && target == scroll) target.latest(false, false);
                 });
     }
 
@@ -445,14 +505,17 @@ public final class MainActivity extends Ui {
         p.setGravity(Gravity.CENTER);
         pad(p, Math.max(28, (width() - 410) / 2), 35);
         s.addView(p);
-        p.addView(logo(78));
+        p.addView(logo(68));
         gap(p, 18);
-        center(p, bold("轻聊", 32, ink));
+        center(p, bold("轻聊", 30, ink));
         gap(p, 6);
-        center(p, label("在你的设备上，与 ChatGPT 对话", 16, muted));
+        center(p, label("用你的 ChatGPT 账号开始对话", 15, muted));
         gap(p, 32);
         if (!error.isEmpty()) {
-            center(p, label(error, 15, appearance.warning));
+            TextView alert = label(error, 14, appearance.warning);
+            alert.setBackground(shape(card, 14, true));
+            pad(alert, 14, 12);
+            center(p, alert);
             gap(p, 12);
         }
         if (task != null) {
@@ -477,64 +540,129 @@ public final class MainActivity extends Ui {
         }
         gap(p, 26);
         TextView hint =
-                label(
-                        "轻聊是独立开发的非官方客户端。授权使用系统浏览器，提问和附件直接发送至 OpenAI，可能消耗套餐额度。对话加密保存在本机，不同步网页版历史。",
-                        13,
-                        muted);
+                label("请在浏览器中授权使用套餐额度，再返回轻聊。提问和附件直接发送至 OpenAI。对话在本机加密保存，不同步官网历史。", 13, muted);
         hint.setLineSpacing(dp(2), 1.25f);
-        full(p, hint);
+        center(p, hint);
+        gap(p, 8);
+        center(p, label("轻聊是独立开发的非官方客户端", 12, muted));
         gap(p, 8);
         full(p, link("外观 · " + appearance.selected.label + "  ▾", this::appearanceMenu));
     }
 
     void history() {
-        AlertDialog d = dialog("对话").create();
-        d.setView(sidebar(d));
+        if (navigation != null) return;
+        FrameLayout host = new FrameLayout(this);
+        Panel d =
+                surface(
+                        Gravity.START | Gravity.TOP,
+                        dp(Math.min(340, Math.max(1, width() - 32))),
+                        MATCH_PARENT,
+                        host);
+        host.addView(sidebar(d), MATCH_PARENT, MATCH_PARENT);
+        navigation = d;
+        d.setOnDismissListener(
+                ignored -> {
+                    if (navigation == d) navigation = null;
+                });
         d.show();
     }
 
-    LinearLayout sidebar(Dialog d) {
-        LinearLayout p = col();
-        p.setBackgroundColor(soft);
-        pad(p, 14, 12);
-        if (d == null) {
-            LinearLayout b = row();
-            b.addView(logo(34));
-            gap(b, 10);
-            b.addView(bold("轻聊", 22, ink));
-            full(p, b);
-            gap(p, 28);
-        } else {
-            full(
-                    p,
-                    action(
-                            "外观 · " + appearance.selected.label + "  ▾",
-                            accent,
-                            tint,
-                            () -> {
-                                d.dismiss();
-                                appearanceMenu();
-                            }));
-            gap(p, 12);
-        }
-        full(p, bold("最近对话", 14, muted));
-        gap(p, 10);
+    LinearLayout sidebar(Panel d) {
+        LinearLayout footer = col();
+        LinearLayout brand = row();
+        LinearLayout p =
+                new LinearLayout(this) {
+                    @Override
+                    protected void onMeasure(int w, int h) {
+                        // Allow keyboard and short landscape windows to leave a usable result list.
+                        int height = MeasureSpec.getSize(h);
+                        boolean shortView = height < dp(410);
+                        footer.setVisibility(
+                                shortView && hasFocus() && findFocus() instanceof EditText
+                                        ? GONE
+                                        : VISIBLE);
+                        brand.setVisibility(height < dp(300) ? GONE : VISIBLE);
+                        super.onMeasure(w, h);
+                    }
+                };
+        p.setOrientation(LinearLayout.VERTICAL);
+        if (d == null) p.setBackgroundColor(soft);
+        else p.setBackground(shape(card, 0, true));
+        p.setFocusableInTouchMode(true);
+        pad(p, 12, 8);
+        gap(brand, 8);
+        brand.addView(logo(31));
+        gap(brand, 10);
+        flex(brand, bold("轻聊", 19, ink));
+        if (d != null) {
+            brand.addView(
+                    icon(
+                            R.drawable.ic_theme,
+                            "外观 · " + appearance.selected.label,
+                            muted,
+                            0,
+                            () -> d.closeThen(this::appearanceMenu)));
+            brand.addView(icon(R.drawable.ic_close, "关闭侧栏", muted, 0, d::dismiss));
+        } else brand.setMinimumHeight(dp(48));
+        full(p, brand);
+        gap(p, 8);
+        EditText search =
+                new EditText(
+                        new ContextThemeWrapper(
+                                this, dark ? R.style.NightEditor : R.style.LightChat));
+        search.setHint("搜索对话标题");
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(ink);
+        search.setHintTextColor(muted);
+        search.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        search.setSaveEnabled(false);
+        search.setBackground(shape(d == null ? card : soft, 14, false));
+        search.setCompoundDrawablesRelative(
+                glyph(R.drawable.ic_search, muted, 18), null, null, null);
+        search.setCompoundDrawablePadding(dp(8));
+        search.setMinHeight(dp(44));
+        pad(search, 12, 8);
+        if (threads.length() > 0) full(p, search);
+        TextView recent = bold("最近对话", 13, muted);
+        pad(recent, 10, 12);
+        full(p, recent);
         ScrollView s = new ScrollView(this);
         LinearLayout list = col();
         s.addView(list);
-        if (d == null) flex(p, s);
-        else
-            p.addView(
-                    s,
-                    MATCH_PARENT,
-                    dp(
-                            Math.max(
-                                    100,
-                                    Math.min(
-                                            350,
-                                            getResources().getConfiguration().screenHeightDp
-                                                    - 424))));
-        if (threads.length() == 0) full(list, label("发送第一条消息后显示", 14, muted));
+        flex(p, s);
+        TextView noResults = label(threads.length() == 0 ? "还没有对话" : "没有匹配的对话", 14, muted);
+        pad(noResults, 10, 8);
+        noResults.setVisibility(threads.length() == 0 ? View.VISIBLE : View.GONE);
+        full(list, noResults);
+        search.addTextChangedListener(
+                new TextWatcher() {
+                    public void beforeTextChanged(
+                            CharSequence value, int start, int count, int after) {}
+
+                    public void afterTextChanged(Editable value) {}
+
+                    public void onTextChanged(
+                            CharSequence value, int start, int before, int count) {
+                        String query = value.toString().trim().toLowerCase(Locale.ROOT);
+                        int found = 0;
+                        boolean changed = false;
+                        for (int i = 1; i < list.getChildCount(); i++) {
+                            TextView title = (TextView) list.getChildAt(i);
+                            boolean match =
+                                    title.getText()
+                                            .toString()
+                                            .toLowerCase(Locale.ROOT)
+                                            .contains(query);
+                            changed |= match != (title.getVisibility() == View.VISIBLE);
+                            title.setVisibility(match ? View.VISIBLE : View.GONE);
+                            if (match) found++;
+                        }
+                        noResults.setVisibility(found == 0 ? View.VISIBLE : View.GONE);
+                        s.scrollTo(0, 0);
+                        if (changed) Motion.changed(s);
+                    }
+                });
         for (int i = 0; i < threads.length(); i++) {
             JSONObject item = threads.optJSONObject(i);
             TextView name =
@@ -543,10 +671,14 @@ public final class MainActivity extends Ui {
                             item == thread ? accent : ink,
                             item == thread ? tint : 0,
                             () -> {
-                                if (d != null) d.dismiss();
-                                switchTo(item);
+                                if (d != null) d.closeThen(() -> switchTo(item));
+                                else switchTo(item);
                             });
             name.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            name.setTypeface(item == thread ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            name.setBackground(press(item == thread ? tint : 0, 12, false));
+            name.setSelected(item == thread);
+            name.setTooltipText("长按删除对话");
             name.setOnLongClickListener(
                     v -> {
                         if (busy()) return true;
@@ -568,6 +700,7 @@ public final class MainActivity extends Ui {
                                                 say("删除失败，请重试");
                                                 return;
                                             }
+                                            boolean current = item == thread;
                                             removeThread(item);
                                             if (item == thread) {
                                                 thread = null;
@@ -575,40 +708,44 @@ public final class MainActivity extends Ui {
                                                 files.clear();
                                             }
                                             persist();
-                                            draw();
+                                            draw(current ? Change.PAGE : Change.SYNC);
                                             sync.automatic(true);
                                         })
                                 .show();
                         return true;
                     });
             full(list, name);
-            gap(list, 5);
         }
-        divider(p);
-        gap(p, 10);
+        divider(footer);
+        gap(footer, 6);
+        full(
+                footer,
+                menuItem(
+                        R.drawable.ic_sync,
+                        "聊天同步",
+                        () -> {
+                            if (d != null) d.closeThen(sync::show);
+                            else sync.show();
+                        }));
+        gap(footer, 4);
+        LinearLayout account = row();
+        gap(account, 12);
         TextView email = label(api.email(), 13, muted);
         email.setSingleLine(true);
-        email.setEllipsize(TextUtils.TruncateAt.END);
-        center(p, email);
-        gap(p, 14);
-        full(
-                p,
-                action(
-                        "聊天同步",
-                        accent,
-                        tint,
-                        () -> {
-                            if (d != null) d.dismiss();
-                            sync.show();
-                        }));
-        full(
-                p,
-                link(
+        email.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        flex(account, email);
+        account.addView(
+                icon(
+                        R.drawable.ic_logout,
                         "退出登录",
+                        muted,
+                        0,
                         () -> {
-                            if (d != null) d.dismiss();
-                            logout();
+                            if (d != null) d.closeThen(this::logout);
+                            else logout();
                         }));
+        full(footer, account);
+        full(p, footer);
         return p;
     }
 
@@ -640,7 +777,7 @@ public final class MainActivity extends Ui {
                     files.clear();
                     visible = 6;
                     error = "";
-                    draw();
+                    draw(Change.PAGE);
                 };
         if (!draft.isEmpty() || !files.isEmpty())
             dialog("放弃当前草稿？")
@@ -652,35 +789,57 @@ public final class MainActivity extends Ui {
 
     void empty(LinearLayout body) {
         body.setGravity(Gravity.CENTER);
-        body.addView(logo(55));
-        gap(body, 15);
-        center(body, bold("今天想聊什么？", 25, ink));
-        gap(body, 7);
-        center(body, label("可以直接提问，也可以添加图片或文件", 14, muted));
+        body.addView(logo(52));
+        gap(body, 16);
+        center(body, bold("今天想聊什么？", 24, ink));
+        gap(body, 6);
+        center(body, label("直接提问，或从下面开始", 14, muted));
         gap(body, 24);
-        for (String text : new String[] {"帮我梳理这份资料的重点", "用一个例子解释这个概念", "帮我检查下面的代码"}) {
+        int[] icons = {R.drawable.ic_summary, R.drawable.ic_idea, R.drawable.ic_code};
+        String[] suggestions = {"帮我梳理这份资料的重点", "用一个例子解释这个概念", "帮我检查下面的代码"};
+        LinearLayout prompts = col();
+        prompts.setBackground(shape(card, 20, true));
+        pad(prompts, 6, 5);
+        body.addView(prompts, dp(appearance.promptWidth), WRAP_CONTENT);
+        for (int i = 0; i < icons.length; i++) {
+            String text = suggestions[i];
             TextView prompt =
-                    action(
+                    menuItem(
+                            icons[i],
                             text,
-                            accent,
-                            soft,
                             () -> {
                                 if (editor.isEnabled()) {
                                     editor.append(text + "：");
                                     editor.requestFocus();
+                                    editor.post(
+                                            () -> {
+                                                if (editor != null && editor.hasFocus())
+                                                    getSystemService(
+                                                                    android.view.inputmethod
+                                                                            .InputMethodManager
+                                                                            .class)
+                                                            .showSoftInput(
+                                                                    editor,
+                                                                    android.view.inputmethod
+                                                                            .InputMethodManager
+                                                                            .SHOW_IMPLICIT);
+                                            });
                                 }
                             });
-            android.graphics.drawable.Drawable arrow =
-                    getDrawable(R.drawable.prompt_arrow).mutate();
-            arrow.setTint(accent);
-            prompt.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null);
-            prompt.setCompoundDrawablePadding(dp(10));
-            prompt.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            prompt.setMaxLines(2);
-            pad(prompt, 18, 9);
-            prompt.setWidth(dp(appearance.promptWidth));
-            body.addView(prompt, WRAP_CONTENT, WRAP_CONTENT);
-            gap(body, 8);
+            prompt.setCompoundDrawablesRelative(
+                    glyph(icons[i], accent, 20),
+                    null,
+                    glyph(R.drawable.prompt_arrow, muted, 16),
+                    null);
+            prompt.setMinHeight(dp(54));
+            full(prompts, prompt);
+            if (i < icons.length - 1) {
+                View divider = new View(this);
+                divider.setBackgroundColor(line);
+                LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(MATCH_PARENT, 1);
+                rule.setMargins(dp(46), 0, dp(12), 0);
+                prompts.addView(divider, rule);
+            }
         }
     }
 
@@ -688,19 +847,33 @@ public final class MainActivity extends Ui {
         return thread == null ? new JSONArray() : thread.optJSONArray("messages");
     }
 
-    void question(LinearLayout p, String q, String names) {
+    View question(LinearLayout p, String q, String names) {
         LinearLayout align = row();
         align.setGravity(Gravity.END);
-        TextView t = rich.selectable(q + (names.isEmpty() ? "" : "\n＋ " + names), 16);
-        pad(t, 16, 11);
-        t.setMaxWidth(dp(Math.min(630, appearance.mainWidth * 84 / 100)));
-        t.setBackground(shape(tint, 18, false));
-        align.addView(t);
+        int max = dp(Math.min(630, (appearance.mainWidth - 2 * gutter()) * 88 / 100) - 28);
+        LinearLayout bubble = col();
+        pad(bubble, 14, 10);
+        bubble.setBackground(shape(tint, 18, false));
+        TextView t = rich.selectable(q, 16);
+        t.setMaxWidth(max);
+        bubble.addView(t, WRAP_CONTENT, WRAP_CONTENT);
+        if (!names.isEmpty()) {
+            gap(bubble, 6);
+            TextView attachment = rich.selectable(names, 13);
+            attachment.setCompoundDrawablesRelative(
+                    glyph(R.drawable.ic_folder, accent, 16), null, null, null);
+            attachment.setCompoundDrawablePadding(dp(6));
+            attachment.setTextColor(accent);
+            attachment.setMaxWidth(max);
+            bubble.addView(attachment, WRAP_CONTENT, WRAP_CONTENT);
+        }
+        align.addView(bubble);
         full(p, align);
         gap(p, 17);
+        return bubble;
     }
 
-    void conversation(LinearLayout p) {
+    void conversation(LinearLayout p, boolean received) {
         JSONArray a = messages();
         if (a.length() > visible) {
             full(
@@ -709,7 +882,7 @@ public final class MainActivity extends Ui {
                             "加载较早的消息",
                             () -> {
                                 visible += 6;
-                                draw();
+                                draw(Change.EARLIER);
                                 follow = false;
                             }));
         }
@@ -721,18 +894,23 @@ public final class MainActivity extends Ui {
                 continue;
             }
             LinearLayout head = row();
-            head.addView(logo(23));
+            head.addView(logo(24));
             gap(head, 8);
-            flex(
-                    head,
-                    bold(
-                            m.optString("model") + "  ·  " + elapsed(m.optLong("first")) + "后开始回答",
-                            13,
-                            muted));
+            TextView modelName = bold(m.optString("model"), 14, ink);
+            modelName.setMaxLines(1);
+            modelName.setEllipsize(TextUtils.TruncateAt.END);
+            flex(head, modelName);
+            String time = elapsed(m.optLong("first"));
+            TextView timing = label("首字 " + time, 12, muted);
+            timing.setMaxWidth(dp(100));
+            timing.setSingleLine(true);
+            timing.setEllipsize(TextUtils.TruncateAt.END);
+            head.addView(timing);
             JSONArray citations = m.optJSONArray("citations");
             String linked = WebSearch.inline(s, citations);
-            head.addView(link("复制", () -> copy(linked)));
+            head.addView(icon(R.drawable.ic_copy, "复制回答", muted, 0, () -> copy(linked)));
             full(p, head);
+            if (received && i == a.length() - 1) Motion.changed(head);
             String webStatus = m.optString("webStatus", "");
             if (!webStatus.isEmpty()) {
                 boolean warn = webStatus.contains("未经");
@@ -740,16 +918,19 @@ public final class MainActivity extends Ui {
             }
             String summary = m.optString("summary", "");
             if (!summary.isEmpty()) {
-                LinearLayout text = col();
-                text.setVisibility(View.GONE);
+                Motion.Fold text = new Motion.Fold(this);
+                if (received && i == a.length() - 1 && expanded) {
+                    rich.block(text, summary);
+                    text.setOpen(true);
+                }
                 pad(text, 14, 12);
                 text.setBackground(shape(soft, 12, false));
-                TextView toggle = link("查看思考摘要  ▾", () -> {});
+                TextView toggle = link(text.isOpen() ? "收起思考摘要  ▴" : "查看思考摘要  ▾", () -> {});
                 toggle.setOnClickListener(
                         v -> {
-                            boolean show = text.getVisibility() == View.GONE;
+                            boolean show = !text.isOpen();
                             if (show && text.getChildCount() == 0) rich.block(text, summary);
-                            text.setVisibility(show ? View.VISIBLE : View.GONE);
+                            text.setOpen(show);
                             toggle.setText(show ? "收起思考摘要  ▴" : "查看思考摘要  ▾");
                         });
                 p.addView(toggle);
@@ -759,6 +940,8 @@ public final class MainActivity extends Ui {
             rich.block(p, linked);
             sources(p, citations);
             office.actions(p, s, linked);
+            if (received && i == a.length() - 1)
+                Motion.enter(p.getChildAt(p.getChildCount() - 1), 6);
             gap(p, 18);
         }
     }
@@ -799,8 +982,9 @@ public final class MainActivity extends Ui {
         return ms < 1000 ? "不到 1 秒" : ms / 1000 + " 秒";
     }
 
-    void live(LinearLayout p) {
-        question(p, prompt(), names());
+    void live(LinearLayout p, boolean sent) {
+        View bubble = question(p, prompt(), names());
+        if (sent) Motion.enter(bubble, 12);
         pending =
                 link(
                         "",
@@ -808,14 +992,21 @@ public final class MainActivity extends Ui {
                             expanded = !expanded;
                             updateLive();
                         });
-        p.addView(pending);
-        notes = col();
+        LinearLayout progress = row();
+        progress.addView(logo(24));
+        pending.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        pending.setTextSize(14);
+        pending.setMaxLines(2);
+        flex(progress, pending);
+        full(p, progress);
+        if (sent) Motion.enter(progress, 7);
+        notes = new Motion.Fold(this);
         pad(notes, 12, 10);
         notes.setBackground(shape(soft, 14, false));
         full(p, notes);
-        LinearLayout answer = col();
-        full(p, answer);
-        preview = rich.new Reply(answer);
+        liveAnswer = col();
+        full(p, liveAnswer);
+        preview = rich.new Reply(liveAnswer);
         preview.update(liveText);
         liveSources = col();
         full(p, liveSources);
@@ -846,9 +1037,10 @@ public final class MainActivity extends Ui {
                                     ? elapsed(SystemClock.elapsedRealtime() - started)
                                     : "正在回答");
         if (task != null && task.cancelled) stage = "正在停止";
-        pending.setText(
-                stage + (liveSummary.isEmpty() ? "" : expanded ? "   收起摘要 ▴" : "   思考摘要 ▾"));
-        notes.setVisibility(expanded && !liveSummary.isEmpty() ? View.VISIBLE : View.GONE);
+        pending.setClickable(!liveSummary.isEmpty());
+        String label = stage + (liveSummary.isEmpty() ? "" : expanded ? "   收起摘要 ▴" : "   思考摘要 ▾");
+        if (!label.contentEquals(pending.getText())) pending.setText(label);
+        notes.setOpen(expanded && !liveSummary.isEmpty());
         if (expanded && !displayedSummary.equals(liveSummary)) {
             // Final summary snapshots may replace or reorder previously streamed parts.
             if (summaryPreview == null || !liveSummary.startsWith(displayedSummary)) {
@@ -864,21 +1056,47 @@ public final class MainActivity extends Ui {
         return model.choose(library.optString("effort:" + model.slug));
     }
 
+    // Only structural changes (theme, window size, attachments) rebuild the conversation.
+    private void refreshOptions(Change change) {
+        if (editor == null || scroll == null || model == null) {
+            draw(change);
+            return;
+        }
+        int y = scroll.getScrollY();
+        boolean keepReading = (thread != null || generating) && !follow;
+        int start = editor.getSelectionStart(), end = editor.getSelectionEnd();
+        boolean focus = editor.hasFocus();
+        draw(change);
+        if (editor == null) return;
+        if (focus) editor.requestFocus();
+        if (start >= 0 && end >= 0)
+            editor.setSelection(Math.min(start, editor.length()), Math.min(end, editor.length()));
+        if (keepReading) {
+            follow = false;
+            ScrollView target = scroll;
+            target.post(
+                    () -> {
+                        if (target == scroll) target.scrollTo(0, y);
+                    });
+        }
+    }
+
     void pickModel() {
         if (busy()) return;
         String[] names = new String[models.size()];
         for (int i = 0; i < names.length; i++) names[i] = models.get(i).name;
-        dialog("选择模型")
-                .setSingleChoiceItems(
-                        names,
-                        models.indexOf(model),
-                        (d, i) -> {
-                            d.dismiss();
-                            model = models.get(i);
-                            setting("model", model.slug);
-                            draw();
-                        })
-                .show();
+        choices(
+                "选择模型",
+                names,
+                models.indexOf(model),
+                -1,
+                i -> {
+                    if (model == models.get(i)) return;
+                    model = models.get(i);
+                    setting("model", model.slug);
+                    bindModel();
+                    count();
+                });
     }
 
     void thinking() {
@@ -886,23 +1104,25 @@ public final class MainActivity extends Ui {
         ArrayList<String> levels = new ArrayList<>(model.levels);
         levels.add(0, "");
         String[] choices = new String[levels.size() + 1];
-        for (int i = 0; i < levels.size(); i++)
-            choices[i] = title(levels.get(i)) + (effort().equals(levels.get(i)) ? "   ✓" : "");
-        if (!model.defaultLevel.isEmpty())
-            choices[0] =
-                    "默认（" + title(model.defaultLevel) + "）" + (effort().isEmpty() ? "   ✓" : "");
+        for (int i = 0; i < levels.size(); i++) choices[i] = title(levels.get(i));
+        if (!model.defaultLevel.isEmpty()) choices[0] = "默认（" + title(model.defaultLevel) + "）";
         boolean enabled = library.optBoolean("summary", true);
         choices[levels.size()] =
-                model.summaries ? "思考摘要    " + (enabled ? "已开启，点此关闭" : "已关闭，点此开启") : "此模型不支持思考摘要";
-        dialog("思考等级")
-                .setItems(
-                        choices,
-                        (d, i) -> {
-                            if (i < levels.size()) setting("effort:" + model.slug, levels.get(i));
-                            else if (model.summaries) setting("summary", !enabled);
-                            draw();
-                        })
-                .show();
+                model.summaries ? "思考摘要　" + (enabled ? "已开启" : "已关闭") : "此模型不支持思考摘要";
+        choices(
+                "思考等级",
+                choices,
+                levels.indexOf(effort()),
+                levels.size(),
+                i -> {
+                    if (i == levels.size()) {
+                        if (model.summaries) setting("summary", !enabled);
+                        return;
+                    }
+                    if (levels.get(i).equals(effort())) return;
+                    setting("effort:" + model.slug, levels.get(i));
+                    bindEffort();
+                });
     }
 
     WebSearch.Mode searchMode() {
@@ -912,78 +1132,95 @@ public final class MainActivity extends Ui {
     void chooseSearch() {
         if (busy()) return;
         WebSearch.Mode current = searchMode();
-        String[] choices = {
-            "关闭联网 · 不使用搜索工具", "自动联网 · 由模型决定是否搜索", "始终联网 · 每次回答前都要求搜索", "读取网页 · 预览后附加正文"
-        };
-        choices[current.ordinal()] += "   ✓";
-        dialog("联网搜索")
-                .setItems(
-                        choices,
-                        (d, i) -> {
-                            if (i == 3) {
-                                readPage();
-                                return;
-                            }
-                            WebSearch.Mode mode = WebSearch.Mode.values()[i];
-                            setting("webMode", mode.name());
-                            if (mode != WebSearch.Mode.OFF && current == WebSearch.Mode.OFF)
-                                say("已记住联网设置。搜索受模型和账号权限限制，可能消耗套餐额度。");
-                            draw();
-                        })
-                .setNegativeButton("取消", null)
-                .show();
+        String[] options = {"关闭联网", "自动联网", "始终联网", "读取网页"};
+        String[] details = {"不使用搜索工具", "由模型决定是否搜索", "每次回答前都要求搜索", "预览后附加网页正文"};
+        choices(
+                "联网搜索",
+                options,
+                current.ordinal(),
+                3,
+                i -> {
+                    if (i == 3) {
+                        readPage();
+                        return;
+                    }
+                    WebSearch.Mode mode = WebSearch.Mode.values()[i];
+                    if (mode == current) return;
+                    setting("webMode", mode.name());
+                    if (mode != WebSearch.Mode.OFF && current == WebSearch.Mode.OFF)
+                        say("已记住联网设置。搜索受模型和账号权限限制，可能消耗套餐额度。");
+                    bindSearch();
+                    count();
+                },
+                null,
+                details);
     }
 
-    void composer(LinearLayout parent) {
+    void composer(LinearLayout parent, Change change) {
         LinearLayout c = col();
         pad(c, gutter(), 5);
         LinearLayout panel = col();
         pad(panel, Appearance.INSET, 7);
-        panel.setBackground(shape(card, 23, true));
+        panel.setBackground(shape(card, 22, true));
+        panel.setElevation(dp(2));
         if (!files.isEmpty() && !generating) {
             LinearLayout chips = row();
             for (FilePart f : files) {
-                TextView chip =
-                        action(
-                                f.book == null
-                                        ? f.name + "  ×"
-                                        : "表格 · " + f.book.get(f.tab).name + "  ▾",
+                LinearLayout file = row();
+                file.setBackground(shape(soft, 14, false));
+                TextView chip = label(f.book == null ? f.name : f.book.get(f.tab).name, 14, ink);
+                pad(chip, 12, 8);
+                chip.setSingleLine(true);
+                chip.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                chip.setMaxWidth(dp(Math.min(205, Math.max(120, appearance.mainWidth - 110))));
+                chip.setCompoundDrawablesRelative(
+                        glyph(
+                                f.page != null && f.book == null
+                                        ? R.drawable.ic_globe
+                                        : R.drawable.ic_folder,
                                 accent,
-                                tint,
+                                16),
+                        null,
+                        f.book == null ? null : glyph(R.drawable.ic_chevron, accent, 14),
+                        null);
+                chip.setCompoundDrawablePadding(dp(6));
+                chip.setMinHeight(dp(48));
+                chip.setGravity(Gravity.CENTER_VERTICAL);
+                chip.setTooltipText(f.name);
+                if (f.book != null) {
+                    chip.setOnClickListener(
+                            v -> {
+                                if (!busy()) previewBook(f);
+                            });
+                    chip.setBackground(press(0, 14, false));
+                    chip.setContentDescription("预览表格 " + chip.getText());
+                }
+                file.addView(chip);
+                file.addView(
+                        icon(
+                                R.drawable.ic_close,
+                                "移除 " + f.name,
+                                muted,
+                                0,
                                 () -> {
                                     if (!busy()) {
-                                        if (f.book != null) {
-                                            previewBook(f);
-                                            return;
-                                        }
                                         files.remove(f);
-                                        draw();
+                                        refreshOptions(Change.FILES);
                                     }
-                                });
-                chip.setMaxWidth(dp(205));
-                chips.addView(chip);
-                if (f.book != null) {
-                    TextView remove =
-                            link(
-                                    "×",
-                                    () -> {
-                                        if (!busy()) {
-                                            files.remove(f);
-                                            draw();
-                                        }
-                                    });
-                    remove.setContentDescription("移除 " + f.name);
-                    chips.addView(remove);
-                }
+                                }));
+                chips.addView(file);
                 gap(chips, 5);
             }
             full(panel, sideways(chips));
+            if (change == Change.FILES) Motion.enter(chips, 7);
+        } else if (change == Change.FILES) {
+            Motion.changed(panel);
         }
         editor =
                 new EditText(
                         new ContextThemeWrapper(
                                 this, dark ? R.style.NightEditor : R.style.LightChat));
-        editor.setHint(generating ? "正在生成回复…" : "输入消息，或添加附件");
+        editor.setHint(generating ? "正在生成回复…" : "输入消息…");
         editor.setTextColor(ink);
         editor.setHintTextColor(muted);
         editor.setTextSize(16);
@@ -1001,52 +1238,38 @@ public final class MainActivity extends Ui {
         editor.setEnabled(task == null);
         full(panel, editor);
         LinearLayout buttons = row();
-        TextView plus = action("＋", ink, soft, this::pickFile);
-        plus.setTextSize(19);
-        plus.setContentDescription("添加附件");
-        pad(plus, 0, 5);
-        buttons.addView(plus, dp(44), WRAP_CONTENT);
-        gap(buttons, 8);
-        WebSearch.Mode mode = searchMode();
-        TextView web =
-                action(
-                        "联网 · " + mode.shortName + " ▾",
-                        mode == WebSearch.Mode.OFF ? muted : accent,
-                        mode == WebSearch.Mode.OFF ? soft : tint,
-                        this::chooseSearch);
-        web.setContentDescription("联网搜索，" + mode.label);
-        TextView level = action("思考 · " + title(effort()) + "  ▾", accent, tint, this::thinking);
-        int available =
-                appearance.mainWidth
-                        - 2 * (gutter() + Appearance.INSET)
-                        - appearance.actionWidth
-                        - 60;
-        int width = Math.max(44, (available - 6) / 2);
-        for (TextView chip : new TextView[] {web, level}) {
-            chip.setTextSize(appearance.compact ? 13 : 14);
-            pad(chip, 6, 5);
-            chip.setMaxWidth(dp(Math.min(155, width)));
-            if (chip.getPaint().measureText(chip.getText().toString()) > dp(width - 12))
-                chip.setText(chip == web ? "联网" + mode.shortName : "思考" + title(effort()));
-            if (chip.getPaint().measureText(chip.getText().toString()) > dp(width - 12))
-                chip.setText(chip == web ? "网·" + mode.shortName : title(effort()) + " ▾");
-            buttons.addView(chip);
-            gap(buttons, 6);
-        }
-        flex(buttons, new Space(this));
+        buttons.addView(icon(R.drawable.ic_plus, "附件与工具", ink, soft, this::pickFile));
+        gap(buttons, 4);
+        LinearLayout modes = row();
+        webButton = modeButton(this::chooseSearch);
+        effortButton = modeButton(this::thinking);
+        bindSearch();
+        bindModel();
+        modes.addView(webButton);
+        gap(modes, 4);
+        modes.addView(effortButton);
+        flex(buttons, sideways(modes));
+        gap(buttons, 4);
         sendButton =
-                primary(
+                icon(
+                        task == null ? R.drawable.ic_send : R.drawable.ic_stop,
                         task == null ? "发送" : "停止",
+                        onAccent,
+                        accent,
                         () -> {
                             if (task == null) send();
                             else cancel();
                         });
-        slot(buttons, sendButton);
+        buttons.addView(sendButton);
         full(panel, buttons);
         full(c, panel);
         LinearLayout info = row();
-        pad(info, Appearance.INSET, 0);
+        pad(info, 2, 0);
         counter = link("", this::details);
+        ring = new ContextRing(ring == null || change == Change.APPEARANCE ? -1 : ring.fraction);
+        counter.setCompoundDrawablesRelative(ring, null, null, null);
+        counter.setCompoundDrawablePadding(dp(7));
+        counter.setTypeface(Typeface.DEFAULT);
         pad(counter, 6, 5);
         counter.setTextSize(12);
         counter.setTextColor(muted);
@@ -1062,7 +1285,9 @@ public final class MainActivity extends Ui {
                                 say("请先启用系统浏览器");
                             }
                         });
-        usage.setTextSize(appearance.compact ? 12 : 13);
+        usage.setTextSize(13);
+        usage.setTextColor(muted);
+        usage.setTypeface(Typeface.DEFAULT);
         if (usage.getPaint().measureText("管理用量") > dp(appearance.actionWidth)) {
             usage.setText("用量");
             usage.setContentDescription("管理用量");
@@ -1087,6 +1312,113 @@ public final class MainActivity extends Ui {
         count();
     }
 
+    // The existing reader owns scroll position, expanded summaries and text selection.
+    // Keep it attached when the user changes options for the next turn.
+    private void bindModel() {
+        modelButton.setText(model.name);
+        modelButton.setContentDescription("选择模型，当前为" + model.name);
+        bindEffort();
+    }
+
+    private void bindEffort() {
+        String level = effort();
+        bindMode(effortButton, R.drawable.ic_idea, "思考", title(level), !level.isEmpty());
+    }
+
+    private void bindSearch() {
+        WebSearch.Mode mode = searchMode();
+        bindMode(webButton, R.drawable.ic_globe, "联网", mode.shortName, mode != WebSearch.Mode.OFF);
+    }
+
+    private TextView modeButton(Runnable choose) {
+        TextView t = action("", muted, 0, choose);
+        t.setTextSize(13);
+        t.setCompoundDrawablePadding(dp(4));
+        t.setMinHeight(dp(44));
+        t.setMaxWidth(dp(150));
+        return t;
+    }
+
+    private void bindMode(TextView t, int icon, String label, String state, boolean enabled) {
+        int color = enabled ? accent : muted;
+        t.setBackground(press(enabled ? tint : 0, 22, false));
+        t.setTextColor(color);
+        t.setTypeface(enabled ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        t.setContentDescription(label + "，" + state);
+        t.setTooltipText(label + " · " + state);
+        int room = appearance.modeWidth();
+        String full = label + " " + state;
+        t.setText(t.getPaint().measureText(full) <= dp(room - 38) ? full : state);
+        t.setCompoundDrawablesRelative(glyph(icon, color, 18), null, null, null);
+        pad(t, room < 74 ? 4 : 8, 5);
+    }
+
+    private final class ContextRing extends android.graphics.drawable.Drawable {
+        private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float fraction, target;
+        private int color;
+
+        ContextRing(float start) {
+            fraction = start;
+            setBounds(0, 0, dp(15), dp(15));
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeCap(Paint.Cap.ROUND);
+            pen.setStrokeWidth(dp(2));
+        }
+
+        void update(int used, long total, boolean warn) {
+            color = warn ? appearance.warning : accent;
+            target = total > 0 ? Math.min(1f, (float) used / total) : 0;
+            // Text updates immediately. Only visibly large changes warrant an animation.
+            if (fraction < 0 || !Motion.enabled(counter)) {
+                Motion.cancel(counter);
+                fraction = target;
+            } else if (!Motion.running(counter)) {
+                if (Math.abs(fraction - target) < .02f) fraction = target;
+                else {
+                    float start = fraction;
+                    Motion.play(
+                            counter,
+                            Motion.PAGE,
+                            t -> {
+                                fraction = start + (target - start) * t;
+                                invalidateSelf();
+                            });
+                }
+            }
+            invalidateSelf();
+        }
+
+        public void draw(Canvas canvas) {
+            float radius = getBounds().width() / 2f, inset = pen.getStrokeWidth() / 2f;
+            pen.setColor(line);
+            canvas.drawCircle(radius, radius, radius - inset, pen);
+            pen.setColor(color);
+            if (fraction > 0)
+                canvas.drawArc(
+                        inset,
+                        inset,
+                        radius * 2 - inset,
+                        radius * 2 - inset,
+                        -90,
+                        360 * fraction,
+                        false,
+                        pen);
+        }
+
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        public void setAlpha(int alpha) {
+            pen.setAlpha(alpha);
+        }
+
+        public void setColorFilter(ColorFilter filter) {
+            pen.setColorFilter(filter);
+        }
+    }
+
     String prompt() {
         String question = draft.trim();
         if (!question.isEmpty() || files.isEmpty()) return question;
@@ -1106,23 +1438,27 @@ public final class MainActivity extends Ui {
                 contextLabel(tokens)
                         + (selected.tooLarge ? " · 超限" : selected.start > 0 ? " · 已裁剪" : "");
         counter.setContentDescription(text);
+        ring.update(tokens, model.window, selected.tooLarge || selected.start > 0);
         int room =
                 dp(
                         appearance.mainWidth
                                 - 2 * (gutter() + Appearance.INSET)
                                 - appearance.actionWidth
-                                - 12);
-        counter.setText(
-                counter.getPaint().measureText(text) <= room
-                        ? text
+                                - 30);
+        String brief =
+                "上下文 ≈ "
+                        + Appearance.shortCount(tokens)
+                        + (model.window > 0 ? " / " + Appearance.shortCount(model.window) : "")
+                        + (selected.tooLarge ? " · 超限" : selected.start > 0 ? " · 已裁剪" : "");
+        String display =
+                counter.getPaint().measureText(brief) <= room
+                        ? brief
                         : "上下文 ≈ "
-                                + tokens
-                                + (selected.tooLarge
-                                        ? " 超限"
-                                        : selected.start > 0 ? " 已裁剪" : "  ▾"));
+                                + Appearance.shortCount(tokens)
+                                + (selected.tooLarge ? " 超限" : selected.start > 0 ? " 已裁剪" : "");
+        if (!display.contentEquals(counter.getText())) counter.setText(display);
         boolean ok = task != null || !prompt().isEmpty();
-        sendButton.setEnabled(ok);
-        sendButton.setAlpha(ok ? 1 : .45f);
+        Motion.available(sendButton, ok);
     }
 
     String contextLabel(int tokens) {
@@ -1209,6 +1545,11 @@ public final class MainActivity extends Ui {
                                                         if (task != t
                                                                 || t.cancelled
                                                                 || isDestroyed()) return;
+                                                        boolean first =
+                                                                liveText.isEmpty()
+                                                                        && !answer.isEmpty();
+                                                        if (first || !liveStage.equals(stage))
+                                                            Motion.changed(pending);
                                                         liveText = answer;
                                                         liveSummary = reason;
                                                         liveStage = stage;
@@ -1217,11 +1558,12 @@ public final class MainActivity extends Ui {
                                                             liveCitations = refs;
                                                             liveSources.removeAllViews();
                                                             sources(liveSources, refs);
+                                                            Motion.changed(liveSources);
                                                         }
                                                         preview.update(answer);
+                                                        if (first) Motion.enter(liveAnswer, 6);
                                                         updateLive();
                                                         count();
-                                                        bottom();
                                                     }));
                     JSONObject user = obj("role", "user", "content", text, "files", names);
                     JSONObject response =
@@ -1276,7 +1618,7 @@ public final class MainActivity extends Ui {
                         generating = false;
                         boolean keep = follow;
                         int y = scroll.getScrollY();
-                        draw();
+                        draw(Change.RECEIVED);
                         sync.automatic(true);
                         if (!keep) {
                             follow = false;
@@ -1358,7 +1700,7 @@ public final class MainActivity extends Ui {
                                                                     return;
                                                                 }
                                                                 files.add(file);
-                                                                draw();
+                                                                refreshOptions(Change.FILES);
                                                             })
                                                     .show();
                                         };
@@ -1379,46 +1721,91 @@ public final class MainActivity extends Ui {
     }
 
     void pickFile() {
+        if (busy() || tools != null) return;
+        ScrollView viewport = new ScrollView(this);
+        LinearLayout sheet = col();
+        viewport.addView(sheet);
+        viewport.setBackground(shape(card, 22, true));
+        viewport.setClipToOutline(true);
+        pad(sheet, 16, 14);
+        Panel d =
+                surface(
+                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                        dp(Math.max(1, Math.min(width() - 20, 480))),
+                        WRAP_CONTENT,
+                        viewport);
+        WindowManager.LayoutParams layout = d.getWindow().getAttributes();
+        layout.y = dp(10);
+        d.getWindow().setAttributes(layout);
+        LinearLayout title = row();
+        gap(title, 12);
+        flex(title, bold("附件与工具", 18, ink));
+        title.addView(icon(R.drawable.ic_close, "关闭", muted, 0, d::dismiss));
+        full(sheet, title);
+        TextView hint = label("最多 4 个附件，合计不超过 12 MB", 13, muted);
+        pad(hint, 12, 4);
+        full(sheet, hint);
+        gap(sheet, 6);
+        int[] icons = {
+            R.drawable.ic_camera,
+            R.drawable.ic_photo,
+            R.drawable.ic_folder,
+            R.drawable.ic_globe,
+            R.drawable.ic_code
+        };
+        String[] items = {"拍照", "选择图片", "选择文件 / Excel", "读取网页", "Python 运行器"};
+        for (int i = 0; i < items.length; i++) {
+            if (i == 4) {
+                gap(sheet, 6);
+                divider(sheet);
+                gap(sheet, 6);
+            }
+            final int choice = i;
+            full(sheet, menuItem(icons[i], items[i], () -> d.closeThen(() -> pickTool(choice))));
+        }
+        tools = d;
+        d.setOnDismissListener(
+                ignored -> {
+                    if (tools == d) tools = null;
+                });
+        d.show();
+    }
+
+    void pickTool(int i) {
         if (busy()) return;
-        dialog("工具与附件 · 附件合计最多 12 MB")
-                .setItems(
-                        new String[] {"拍照", "选择图片", "选择文件 / Excel", "读取网页", "Python 运行器"},
-                        (d, i) -> {
-                            if (i == 4) {
-                                openPython(null);
-                                return;
-                            }
-                            if (files.size() >= 4) {
-                                say("每次最多添加 4 个附件");
-                                return;
-                            }
-                            if (i == 3) {
-                                readPage();
-                                return;
-                            }
-                            try {
-                                if (i == 0) {
-                                    capture = CaptureProvider.create(this);
-                                    Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                                    camera.putExtra(MediaStore.EXTRA_OUTPUT, capture);
-                                    camera.addFlags(FLAGS);
-                                    camera.setClipData(ClipData.newRawUri("photo", capture));
-                                    startActivityForResult(camera, CAMERA);
-                                } else {
-                                    Intent pick =
-                                            new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                                    .addCategory(Intent.CATEGORY_OPENABLE);
-                                    pick.setType(i == 1 ? "image/*" : "*/*");
-                                    pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                                    startActivityForResult(pick, PICK);
-                                }
-                            } catch (Exception e) {
-                                cleanup(capture);
-                                capture = null;
-                                say("无法启动相机或文件选择器");
-                            }
-                        })
-                .show();
+        if (i == 4) {
+            openPython(null);
+            return;
+        }
+        if (files.size() >= 4) {
+            say("每次最多添加 4 个附件");
+            return;
+        }
+        if (i == 3) {
+            readPage();
+            return;
+        }
+        try {
+            if (i == 0) {
+                capture = CaptureProvider.create(this);
+                Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                camera.putExtra(MediaStore.EXTRA_OUTPUT, capture);
+                camera.addFlags(FLAGS);
+                camera.setClipData(ClipData.newRawUri("photo", capture));
+                startActivityForResult(camera, CAMERA);
+            } else {
+                Intent pick =
+                        new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType(i == 1 ? "image/*" : "*/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                startActivityForResult(pick, PICK);
+            }
+        } catch (Exception e) {
+            cleanup(capture);
+            capture = null;
+            say("无法启动相机或文件选择器");
+        }
     }
 
     void cleanup(Uri photo) {
@@ -1473,7 +1860,7 @@ public final class MainActivity extends Ui {
                         return;
                     }
                     files.set(i, next);
-                    draw();
+                    refreshOptions(Change.FILES);
                 });
     }
 
@@ -1503,7 +1890,7 @@ public final class MainActivity extends Ui {
                         }
                         return () -> {
                             if (!t.cancelled) files.addAll(result);
-                            draw();
+                            draw(t.cancelled ? Change.UPDATE : Change.FILES);
                             if (!t.cancelled)
                                 for (FilePart f : result)
                                     if (f.book != null) {

@@ -2,6 +2,26 @@ package com.yhn.lightchat;
 
 /** Device-local appearance and geometry in dp. Independent of account and conversation state. */
 final class Appearance {
+    enum Animations {
+        SYSTEM("跟随系统"),
+        COMPAT("兼容动画"),
+        OFF("关闭动画");
+        final String label;
+
+        Animations(String label) {
+            this.label = label;
+        }
+
+        static Animations read(String value) {
+            for (Animations a : values()) if (a.name().equals(value)) return a;
+            return SYSTEM;
+        }
+
+        boolean enabled(boolean system) {
+            return this == COMPAT || (this == SYSTEM && system);
+        }
+    }
+
     enum Mode {
         SYSTEM("跟随系统"),
         LIGHT("浅色"),
@@ -23,11 +43,30 @@ final class Appearance {
         }
     }
 
-    static final int SIDEBAR = 262, INSET = 9, TOOLBAR_EDGE = 12;
+    static final int SIDEBAR = 262, INSET = 8, TOOLBAR_EDGE = 8, ICON_BUTTON = 48;
+
+    // Keep an upward swipe distinct from approaching the bottom from above.
+    static boolean followsLatest(boolean following, int before, int after, int gap, int tolerance) {
+        if (gap <= 0) return true;
+        if (after < before) return false;
+        return following || (after > before && gap <= tolerance);
+    }
+
     final int mainWidth, gutter, actionWidth, promptWidth;
     final boolean wide, compact;
     final Mode selected, resolved;
     final int bg, card, tint, soft, ink, muted, accent, onAccent, line, warning;
+
+    int modeWidth() {
+        int room = mainWidth - 2 * (gutter + INSET + ICON_BUTTON) - 12;
+        return Math.max(44, Math.min(150, room / 2));
+    }
+
+    static String shortCount(long n) {
+        if (n < 1000) return Long.toString(n);
+        long tenths = n / 100 + (n % 100 >= 50 ? 1 : 0);
+        return (tenths / 10) + (tenths % 10 == 0 ? "" : "." + tenths % 10) + "k";
+    }
 
     Appearance(int width, float fontScale, Mode selected, boolean systemDark) {
         this.selected = selected;
@@ -53,15 +92,15 @@ final class Appearance {
             warning = 0xffefa18b;
         } else {
             boolean dark = resolved == Mode.DARK;
-            bg = dark ? 0xff111a19 : 0xfff8fbf9;
-            card = dark ? 0xff1a2725 : 0xffffffff;
-            tint = dark ? 0xff20443e : 0xffdff3ea;
-            soft = dark ? 0xff15211f : 0xffeef5f1;
-            ink = dark ? 0xffedf6f1 : 0xff162e2a;
-            muted = dark ? 0xffaac3bb : 0xff526d65;
-            accent = dark ? 0xff8ce3c8 : 0xff086758;
-            onAccent = dark ? 0xff063526 : 0xffffffff;
-            line = dark ? 0xff324540 : 0xffd9e7e1;
+            bg = dark ? 0xff131918 : 0xfffafbf9;
+            card = dark ? 0xff202826 : 0xffffffff;
+            tint = dark ? 0xff203e37 : 0xffe1f3eb;
+            soft = dark ? 0xff1a2220 : 0xfff0f3f1;
+            ink = dark ? 0xffedf4f1 : 0xff182c28;
+            muted = dark ? 0xffa6bcb5 : 0xff596e67;
+            accent = dark ? 0xff8addc1 : 0xff096657;
+            onAccent = dark ? 0xff082e26 : 0xffffffff;
+            line = dark ? 0xff32413c : 0xffdce5e0;
             warning = dark ? 0xffffab92 : 0xffa8442a;
         }
     }

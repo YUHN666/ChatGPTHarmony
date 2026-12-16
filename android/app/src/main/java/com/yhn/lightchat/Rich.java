@@ -150,7 +150,12 @@ final class Rich {
                     case TABLE:
                         rows = new String[0];
                         table = new TableLayout(ui);
-                        ui.full(active, ui.sideways(table));
+                        table.setStretchAllColumns(true);
+                        android.widget.HorizontalScrollView viewport = ui.sideways(table);
+                        viewport.setFillViewport(true);
+                        viewport.setBackground(ui.shape(ui.card, 12, false));
+                        viewport.setClipToOutline(true);
+                        ui.full(active, viewport);
                         ui.gap(active, 12);
                         break;
                     case WAIT:
@@ -222,8 +227,15 @@ final class Rich {
                                 "运行",
                                 () -> ((MainActivity) ui).openPython((String) content.getTag())));
             }
-            bar.addView(ui.link("复制", () -> ui.copy((String) content.getTag())));
+            bar.addView(
+                    ui.icon(
+                            R.drawable.ic_copy,
+                            formula ? "复制公式" : "复制代码",
+                            ui.muted,
+                            0,
+                            () -> ui.copy((String) content.getTag())));
             ui.full(wrap, bar);
+            ui.divider(wrap);
             if (!formula) content.setTypeface(Typeface.MONOSPACE);
             ui.pad(content, 0, 9);
             ui.full(wrap, ui.sideways(content));
@@ -249,10 +261,11 @@ final class Rich {
                             && index == next.length - 1
                             && col == parts.length - 1
                             && !next[index].endsWith("|")) content = Markdown.preview(content);
-                    TextView cell = selectable(inline(content, false), 15);
-                    cell.setMaxWidth(ui.dp(260));
+                    TextView cell = selectable(inline(content, false), 14);
+                    cell.setMaxWidth(
+                            ui.dp(Math.min(260, Math.max(140, ui.appearance.mainWidth / 2))));
                     if (index == 0) cell.setTypeface(Typeface.DEFAULT_BOLD);
-                    ui.pad(cell, 10, 9);
+                    ui.pad(cell, 12, 9);
                     row.addView(cell);
                 }
                 table.addView(row);

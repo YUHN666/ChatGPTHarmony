@@ -444,6 +444,7 @@ final class SyncPanel {
                         paired.setEnabled(false);
                         first.setEnabled(false);
                         status.setText("正在检查坚果云连接…");
+                        Motion.changed(status);
                         scroll.smoothScrollTo(0, 0);
                         io.execute(
                                 () -> {
@@ -473,6 +474,7 @@ final class SyncPanel {
                                                 paired.setEnabled(true);
                                                 first.setEnabled(true);
                                                 status.setText(result);
+                                                Motion.changed(status);
                                             });
                                 });
                         return;
@@ -482,6 +484,7 @@ final class SyncPanel {
                             || !TextUtils.equals(value, again.getText())
                             || TextUtils.equals(value, pass)) {
                         error.setText("请输入两次相同的独立口令，至少 12 个字符，不能使用应用密码。");
+                        Motion.changed(error);
                         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
                         return;
                     }
@@ -546,10 +549,12 @@ final class SyncPanel {
                             Editable value = first.getText();
                             if (value.length() < 12 || TextUtils.getTrimmedLength(value) < 12) {
                                 error.setText("请使用至少 12 个字符的独立口令");
+                                Motion.changed(error);
                                 return;
                             }
                             if (kind != IMPORT && !TextUtils.equals(value, confirm.getText())) {
                                 error.setText("两次输入不一致");
+                                Motion.changed(error);
                                 return;
                             }
                             if (!ready()) return;
@@ -560,6 +565,7 @@ final class SyncPanel {
                                                     .optJSONObject(SyncFiles.CONFIG)
                                                     .optString("appPassword"))) {
                                 error.setText("同步口令不能使用坚果云应用密码");
+                                Motion.changed(error);
                                 return;
                             }
                             char[] chars = new char[value.length()];

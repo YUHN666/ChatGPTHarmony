@@ -180,7 +180,20 @@ final class OfficePanel {
                                 }
                             }));
         }
-        ui.full(p, row);
+        for (int i = 0; i < row.getChildCount(); i++) {
+            TextView item = (TextView) row.getChildAt(i);
+            item.setCompoundDrawablesRelative(
+                    ui.glyph(i == 0 ? R.drawable.ic_download : R.drawable.ic_chart, ui.muted, 17),
+                    null,
+                    null,
+                    null);
+            item.setCompoundDrawablePadding(ui.dp(6));
+            item.setTypeface(android.graphics.Typeface.DEFAULT);
+            item.setTextColor(ui.muted);
+            item.setTextSize(13);
+            ui.pad(item, 8, 6);
+        }
+        ui.full(p, ui.sideways(row));
     }
 
     void show(List<SheetData> book, int start, Select choose) {
@@ -302,6 +315,7 @@ final class OfficePanel {
         }
 
         void refresh() {
+            if (content.isLaidOut()) Motion.changed(scroller);
             content.removeAllViews();
             SheetData s = book.get(tab);
             if (book.size() > 1)
@@ -424,6 +438,7 @@ final class OfficePanel {
                                 () -> {
                                     offset -= 10;
                                     grid(panel, s);
+                                    Motion.enter(panel, -8);
                                 });
                 TextView next =
                         ui.link(
@@ -431,6 +446,7 @@ final class OfficePanel {
                                 () -> {
                                     offset += 10;
                                     grid(panel, s);
+                                    Motion.enter(panel, 8);
                                 });
                 prev.setEnabled(offset > 0);
                 next.setEnabled(last < s.rows.size());

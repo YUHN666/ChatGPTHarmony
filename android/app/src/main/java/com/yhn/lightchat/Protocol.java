@@ -245,6 +245,10 @@ final class Protocol {
                 return "超高";
             case "max":
                 return "最高";
+            case "ultra":
+                return "极致";
+            case "persistent":
+                return "持续";
             default:
                 return level;
         }
@@ -442,7 +446,7 @@ final class Protocol {
         if (lower.contains("python") || lower.contains("运行代码") || lower.contains("执行代码")) {
             instructions +=
                     "轻聊支持用户手动点击 python 代码块的「运行」在本机执行 Python 3.14。请优先提供独立可运行的 python 围栏代码块，用 print"
-                        + " 输出。限时 12 秒，仅部分标准库，可预填标准输入，无网络、文件和第三方包。你无法自动执行或看到运行结果，不要声称已运行。";
+                            + " 输出。限时 12 秒，仅部分标准库，可预填标准输入，无网络、文件和第三方包。你无法自动执行或看到运行结果，不要声称已运行。";
         }
         if (!instructions.isEmpty()) body.put("instructions", instructions);
         JSONObject reasoning = new JSONObject();

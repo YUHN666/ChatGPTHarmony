@@ -177,6 +177,20 @@ public final class Offline {
         ContextSize large = new ContextSize(model, a, "next", empty, WebSearch.Mode.OFF);
         check(large.start == 0 && large.chars > 48000 && large.budget == 217600);
         Model small = new Model(obj("slug", "s", "context_window", 16000));
+        // A model switch can trim the submitted context, never the displayed history.
+        String intact = a.toString();
+        JSONObject shorter = request(small, a, "draft", empty, "high", false);
+        check(shorter.getString("model").equals("s") && !shorter.has("reasoning"));
+        check(shorter.getJSONArray("input").length() < a.length());
+        JSONObject restored = request(model, a, "draft", empty, "", false);
+        check(restored.getString("model").equals("m"));
+        check(restored.getJSONArray("input").length() == a.length() + 1);
+        check(
+                restored.getJSONArray("input")
+                        .getJSONObject(a.length())
+                        .getString("content")
+                        .equals("draft"));
+        check(a.toString().equals(intact));
         ContextSize shortInput = new ContextSize(small, a, "next", empty, WebSearch.Mode.AUTO);
         check(
                 shortInput.start > 0
@@ -517,6 +531,46 @@ public final class Offline {
         Appearance dark = new Appearance(412, 1, Appearance.Mode.DARK, false);
         Appearance late = new Appearance(412, 1, Appearance.Mode.MIDNIGHT, false);
         check(luminance(late.bg) < luminance(dark.bg) && luminance(late.ink) < luminance(dark.ink));
+        check(Appearance.shortCount(999).equals("999"));
+        check(Appearance.shortCount(1000).equals("1k"));
+        check(Appearance.shortCount(1251).equals("1.3k"));
+        check(Appearance.shortCount(272000).equals("272k"));
+        check(Protocol.title("ultra").equals("极致"));
+        check(Protocol.title("persistent").equals("持续"));
+        check(Protocol.title("future").equals("future"));
+        check(!Appearance.Animations.SYSTEM.enabled(false));
+        check(Appearance.Animations.SYSTEM.enabled(true));
+        check(Appearance.Animations.COMPAT.enabled(false));
+        check(Appearance.Animations.COMPAT.enabled(true));
+        check(!Appearance.Animations.OFF.enabled(true));
+        check(!Appearance.Animations.OFF.enabled(false));
+        check(Appearance.Animations.read("COMPAT") == Appearance.Animations.COMPAT);
+        check(Appearance.Animations.read(null) == Appearance.Animations.SYSTEM);
+        int[] actions = {0};
+        PanelExit exit = new PanelExit();
+        check(exit.begin(() -> actions[0]++));
+        check(exit.closing() && actions[0] == 0);
+        check(!exit.begin(() -> actions[0] += 10));
+        exit.finish(true);
+        check(!exit.closing() && actions[0] == 1);
+        exit.finish(true);
+        check(actions[0] == 1 && !exit.begin(null));
+        PanelExit interrupted = new PanelExit();
+        interrupted.begin(() -> actions[0]++);
+        interrupted.finish(false);
+        interrupted.finish(true);
+        check(actions[0] == 1);
+        PanelExit back = new PanelExit();
+        check(back.begin(null) && !back.begin(() -> actions[0]++));
+        back.finish(true);
+        check(actions[0] == 1);
+        // Lifting a finger just above the end must not reactivate automatic scrolling.
+        check(!Appearance.followsLatest(true, 400, 396, 4, 8));
+        check(!Appearance.followsLatest(false, 396, 396, 4, 8));
+        check(!Appearance.followsLatest(false, 320, 330, 70, 8));
+        check(Appearance.followsLatest(false, 390, 396, 4, 8));
+        check(Appearance.followsLatest(false, 360, 360, 0, 8));
+        check(Appearance.followsLatest(true, 200, 202, 180, 8));
         // Floating window, split view, sidebar breakpoint and full tablet.
         for (int width : new int[] {280, 320, 360, 412, 600, 849, 850, 1024, 1238, 1440}) {
             Appearance layout = new Appearance(width, 1, Appearance.Mode.SYSTEM, false);
@@ -526,10 +580,18 @@ public final class Offline {
             check(content <= 761 && layout.promptWidth == Math.min(content, 420));
             int inner = content - 2 * Appearance.INSET;
             check(inner - 2 * layout.actionWidth >= 120 && inner - layout.actionWidth - 60 >= 100);
-            int titleStart = Appearance.TOOLBAR_EDGE + layout.actionWidth;
-            int titleEnd = layout.mainWidth - Appearance.TOOLBAR_EDGE - layout.actionWidth;
+            check(2 * layout.modeWidth() + 12 + 2 * Appearance.ICON_BUTTON <= inner);
+            int titleStart = Appearance.TOOLBAR_EDGE + Appearance.ICON_BUTTON;
+            int titleEnd = layout.mainWidth - Appearance.TOOLBAR_EDGE - Appearance.ICON_BUTTON;
             check(Appearance.TOOLBAR_EDGE < layout.gutter && titleEnd - titleStart >= 150);
             check(titleStart + titleEnd == layout.mainWidth);
+            for (float scale : new float[] {1.3f, 1.8f, 2f}) {
+                Appearance large = new Appearance(width, scale, Appearance.Mode.DARK, true);
+                check(
+                        large.compact == (inner < 336 * scale)
+                                && 2 * large.modeWidth() + 12 + 2 * Appearance.ICON_BUTTON
+                                        <= inner);
+            }
         }
     }
 
