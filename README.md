@@ -20,13 +20,12 @@
 > [!IMPORTANT]
 > **聊天需要 ChatGPT 账号、套餐使用授权和可用额度。** 请在 OpenAI 授权页同意轻聊使用你的 ChatGPT 套餐额度。如果只登录而未授权，或账号没有可用模型或额度，轻聊无法生成回复。
 >
-> **免费账号可以先尝试授权。** [OpenAI 的账号与套餐说明](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)指出，受支持的开源工具向所有 ChatGPT 用户开放。轻聊不额外提供额度，实际可用性取决于账号权限、可用模型和剩余额度。遇到 [HTTP 400](#登录与报错排查) 时，请先排查授权流程，不要仅凭这个错误购买 Plus 或 Pro。
-
+> **免费账号可以先尝试授权。** [OpenAI 的账号与套餐说明](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)指出，受支持的开源工具向所有 ChatGPT 用户开放。轻聊不额外提供额度，实际可用性取决于账号权限、可用模型和剩余额度。推荐使用 ChatGPT Plus 或 Pro 账号，免费账号可能受到套餐权限及可用额度限制，目前实测免费用户登录时会出现 HTTP 400，该问题暂未解决
 ## 选择安装包
 
 | 版本 | 适用设备 | 安装方式 |
 | --- | --- | --- |
-| **鸿蒙 4 兼容版 v2.8.0 · APK** | 支持 64 位 APK 的 HarmonyOS 4.x 手机和平板 | 在 [Releases](https://github.com/YUHN666/ChatGPTHarmony/releases) 的 **Assets** 中选择已签名的 `.apk`，用系统文件管理器打开 |
+| **鸿蒙 4 兼容版 v2.8.0 · APK** | 支持 64 位 APK 的 HarmonyOS 4.x 及以上的手机和平板 | 在 [Releases](https://github.com/YUHN666/ChatGPTHarmony/releases) 的 **Assets** 中选择已签名的 `.apk`，用系统文件管理器打开 |
 | **鸿蒙原生版 v2.3.0 · HAP** | HarmonyOS 5.0 及以上的手机和平板 | 未签名的 `.hap` 无法直接安装。可按[真机安装步骤](./docs/installation.md)用 DevEco Studio 配置个人调试签名并运行 |
 
 想在手机和平板之间同步聊天，或使用联网搜索、Excel 和 Python，请选择 **鸿蒙 4 兼容版（APK）**。HarmonyOS 5 及以上设备如果已有支持 64 位 APK 的兼容环境，也可以尝试这个版本。浏览器授权回调、文件选择和 Python 隔离进程能否正常工作取决于兼容环境。
