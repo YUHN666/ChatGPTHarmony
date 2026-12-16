@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <application android:label="轻聊" android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:extractNativeLibs="true"
+        android:icon="@drawable/brand" android:theme="@style/LightChat" android:supportsRtl="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name=".PythonService" android:exported="false" android:process=":python"
+            android:isolatedProcess="true" android:stopWithTask="true"/>
+        <provider android:name=".CaptureProvider" android:authorities="com.yhn.lightchat.capture"
+            android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

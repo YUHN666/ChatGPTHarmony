@@ -1,0 +1,23 @@
+<resources>
+    <style name="LightChat" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#106255</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/launch_background</item>
+        <item name="android:navigationBarColor">#103D37</item>
+    </style>
+    <color name="launch_background">#F7FAF8</color>
+    <style name="NightEditor" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#7AC2A9</item>
+        <item name="android:textColorHighlight">#554C9E88</item>
+    </style>
+    <style name="NightDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#7AC2A9</item>
+        <item name="android:colorBackground">#101617</item>
+        <item name="android:colorBackgroundFloating">#101617</item>
+        <item name="android:textColorPrimary">#C4CFCC</item>
+        <item name="android:textColorSecondary">#90A49E</item>
+    </style>
+</resources>

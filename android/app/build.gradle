@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' version '8.8.2' }
+
+android {
+    namespace 'com.yhn.lightchat'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.yhn.lightchat'
+        minSdk 26
+        targetSdk 35
+        versionCode 2080000
+        versionName '2.8.0'
+    }
+    sourceSets.main {
+        assets.srcDir "$buildDir/pythonRuntime/assets"
+        jniLibs.srcDir "$buildDir/pythonRuntime/lib"
+    }
+    androidResources { noCompress += ['py'] }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+tasks.register('preparePython', Exec) {
+    inputs.files(rootProject.file('prepare_python.py'), rootProject.fileTree('python'))
+    outputs.dir("$buildDir/pythonRuntime")
+    commandLine 'python', rootProject.file('prepare_python.py'), '--jdk', System.getProperty('java.home'),
+            '--out', "$buildDir/pythonRuntime"
+}
+preBuild.dependsOn 'preparePython'

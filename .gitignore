@@ -31,6 +31,12 @@ local.properties
 .npmrc
 
 # Packages, device data and logs
+/android/.gradle/
+/android/.kotlin/
+/android/.sign/
+*.apk
+*.idsig
+*.aab
 /dist/
 *.hap
 *.app
