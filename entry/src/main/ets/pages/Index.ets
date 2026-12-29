@@ -42,6 +42,33 @@ const hints: Record<string, string> = {
   'long': '对话已超过本机单条记录上限，请新建对话。'
 };
 
+class ThreadSource implements IDataSource {
+  private items: Thread[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.items.length;
+  }
+
+  getData(index: number): Thread {
+    return this.items[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (!this.listeners.includes(listener)) this.listeners.push(listener);
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index = this.listeners.indexOf(listener);
+    if (index >= 0) this.listeners.splice(index, 1);
+  }
+
+  replace(items: Thread[]): void {
+    this.items = items;
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+}
+
 @Entry
 @Component
 struct Index {
@@ -68,7 +95,8 @@ struct Index {
   @State private choices: string[] = [];
   @State private panel: string = '';
   @State private files: Attachment[] = [];
-  @State private threads: Thread[] = [];
+  private threads: ThreadSource = new ThreadSource();
+  @State private historyEmpty: boolean = true;
   @State private messages: Message[] = [];
   @State private draft: string = '';
   @State private partial: string = '';
@@ -214,6 +242,11 @@ struct Index {
     }
   }
 
+  private setThreads(items: Thread[]): void {
+    this.historyEmpty = items.length === 0;
+    this.threads.replace(items);
+  }
+
   private async loadAccount(): Promise<void> {
     const s = this.auth.active;
     if (!s) return;
@@ -227,7 +260,7 @@ struct Index {
     this.selected = 0;
     this.rejectionList = [];
     this.summariesOn = await this.local.get('summaries:' + s.client) !== 'off';
-    this.threads = await this.local.chats(s.client);
+    this.setThreads(await this.local.chats(s.client));
     if (!hasPlan(s)) throw new Error('scope');
     if (!await this.local.get('welcome')) {
       this.getUIContext().showAlertDialog({
@@ -262,7 +295,7 @@ struct Index {
       this.resetChat();
       this.email = '';
       this.models = [];
-      this.threads = [];
+      this.setThreads([]);
       this.page = 'login';
       if (!revoked) this.problem = '已在本机退出。未能确认远程撤销，请到 ChatGPT 设置中检查应用授权。';
     } catch {
@@ -308,7 +341,7 @@ struct Index {
     this.task = 'delete';
     try {
       await this.local.remove(s.client, t.id);
-      this.threads = await this.local.chats(s.client);
+      this.setThreads(await this.local.chats(s.client));
       if (this.currentId === t.id) {
         this.resetChat();
         this.page = 'history';
@@ -329,7 +362,7 @@ struct Index {
         id: this.currentId, title: this.messages[0].content.slice(0, 60), messages: this.messages
       });
       this.unsaved = false;
-      this.threads = await this.local.chats(s.client);
+      this.setThreads(await this.local.chats(s.client));
     } catch (e) {
       this.unsaved = true;
       this.problem = (e as Error).message === 'long' ? hints['long'] : '未能保存对话，离开前请复制需要保留的内容。';
@@ -574,12 +607,12 @@ struct Index {
   @Builder
   private history() {
     List({ space: 8 }) {
-      if (!this.threads.length) {
+      if (this.historyEmpty) {
         ListItem() {
           Text('发送第一条消息后，对话会保存在这里。').fontColor($r('app.color.muted')).fontSize(15).padding(16)
         }
       }
-      ForEach(this.threads, (t: Thread) => {
+      LazyForEach(this.threads, (t: Thread) => {
         ListItem() {
           Row({ space: 8 }) {
             Text(t.title).layoutWeight(1).fontSize(16).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
